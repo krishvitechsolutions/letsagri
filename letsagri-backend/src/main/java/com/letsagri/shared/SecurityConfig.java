@@ -14,6 +14,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -22,10 +23,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Phase 1 security baseline:
- * - Public read endpoints for CMS/brand/articles/FAQs and enquiry submission.
- * - Admin endpoints require ROLE_ADMIN (backed by environment-injected credentials until Phase 2 Identity/OTP lands).
- * - Explicit CORS, stateless sessions, server-side authorization enforced on every admin path.
+ * Production-hardened stateless security configuration:
+ * - Bearer HS256 JWT authentication via JwtAuthenticationFilter (primary for web & mobile).
+ * - Public routes restricted explicitly to CMS GET, enquiry POST, auth registration/OTP/refresh/admin-login.
+ * - Server-side RBAC + ownership checks enforced across all farmer, business, consent, and admin routes.
  */
 @Configuration
 @EnableMethodSecurity
@@ -35,20 +36,27 @@ public class SecurityConfig {
     private String allowedOrigins;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter) throws Exception {
         http
             .cors(Customizer.withDefaults())
-            .csrf(csrf -> csrf.disable()) // Stateless REST API; re-enable CSRF if cookie-based sessions are introduced.
+            .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/public/enquiries").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
+                .requestMatchers(HttpMethod.POST,
+                    "/api/v1/auth/register",
+                    "/api/v1/auth/otp/request",
+                    "/api/v1/auth/otp/verify",
+                    "/api/v1/auth/token/refresh",
+                    "/api/v1/auth/admin/login"
+                ).permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
             .httpBasic(Customizer.withDefaults());
         return http.build();
     }
