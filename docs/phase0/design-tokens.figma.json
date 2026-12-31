@@ -1,0 +1,32 @@
+{
+  "brand": {
+    "forest": { "value": "#1C6B37", "type": "color" },
+    "deep": { "value": "#0F2617", "type": "color" },
+    "leaf": { "value": "#4C9A2A", "type": "color" },
+    "lime": { "value": "#D7F25A", "type": "color" },
+    "sage": { "value": "#9BB672", "type": "color" },
+    "sageSoft": { "value": "#EBF2DE", "type": "color" }
+  },
+  "neutral": {
+    "canvas": { "value": "#F4F5F2", "type": "color" },
+    "surface": { "value": "#FFFFFF", "type": "color" },
+    "border": { "value": "#DFE4DC", "type": "color" },
+    "ink": { "value": "#111813", "type": "color" },
+    "inkMuted": { "value": "#566159", "type": "color" }
+  },
+  "status": {
+    "healthy": { "value": "#1E874B", "type": "color" },
+    "warning": { "value": "#D98A16", "type": "color" },
+    "alert": { "value": "#D45526", "type": "color" }
+  },
+  "radius": {
+    "control": { "value": "12px", "type": "borderRadius" },
+    "product": { "value": "20px", "type": "borderRadius" },
+    "bento": { "value": "24px", "type": "borderRadius" },
+    "pill": { "value": "9999px", "type": "borderRadius" }
+  },
+  "typography": {
+    "displayFont": { "value": "Plus Jakarta Sans, Noto Sans Devanagari, sans-serif", "type": "fontFamilies" },
+    "bodyFont": { "value": "Inter, Noto Sans Devanagari, sans-serif", "type": "fontFamilies" }
+  }
+}

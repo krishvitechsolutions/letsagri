@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Globe, Leaf, Menu, X } from "lucide-react";
+import { useState } from "react";
+import { useApp } from "./AppProviders";
+import { UI_COPY } from "@/lib/i18n";
+
+export function Navbar({ overlay = false }: { overlay?: boolean }) {
+  const pathname = usePathname();
+  const { locale, setLocale, siteConfig } = useApp();
+  const copy = UI_COPY[locale].nav;
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const links = [
+    { href: "/", label: copy.home },
+    { href: "/dashboard", label: copy.dashboard },
+    { href: "/marketplace", label: copy.marketplace },
+    { href: "/knowledge", label: copy.knowledge },
+    { href: "/admin", label: copy.admin },
+  ];
+
+  return (
+    <header
+      className={
+        overlay
+          ? "fixed inset-x-0 top-4 z-50 px-3 sm:px-6"
+          : "sticky top-0 z-50 px-3 py-3 sm:px-6"
+      }
+    >
+      <nav
+        aria-label="Primary navigation"
+        className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full bg-brand-deep/92 px-3 py-2 text-white shadow-lg backdrop-blur-md border border-white/10"
+      >
+        <Link
+          href="/"
+          className="flex min-h-[44px] items-center gap-2 rounded-full pl-2 pr-3 font-semibold tracking-tight text-white"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-lime text-brand-deep">
+            <Leaf className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="text-base sm:text-lg">{siteConfig.brandName}</span>
+        </Link>
+
+        <div className="hidden items-center gap-1 md:flex">
+          {links.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-white text-brand-deep"
+                    : "text-white/85 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLocale(locale === "en" ? "hi" : "en")}
+            aria-label="Switch language between English and Hindi"
+            className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/20 px-3 text-xs font-medium text-white transition hover:bg-white/10"
+          >
+            <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{locale === "en" ? "हिन्दी" : "EN"}</span>
+          </button>
+
+          <Link
+            href="/contact"
+            className="hidden min-h-[40px] items-center rounded-full border border-brand-lime/70 bg-transparent px-4 text-sm font-medium text-brand-lime transition hover:bg-brand-lime hover:text-brand-deep sm:inline-flex"
+          >
+            {copy.contact}
+          </Link>
+
+          <button
+            type="button"
+            aria-label="Toggle navigation menu"
+            onClick={() => setMobileOpen((v) => !v)}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white md:hidden"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </nav>
+
+      {mobileOpen && (
+        <div className="mx-auto mt-2 max-w-6xl rounded-3xl border border-white/10 bg-brand-deep/95 p-3 text-white shadow-xl backdrop-blur-md md:hidden">
+          <div className="flex flex-col gap-1">
+            {[...links, { href: "/contact", label: copy.contact }].map((item) => {
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex min-h-[44px] items-center rounded-2xl px-4 text-sm font-medium ${
+                    active ? "bg-brand-lime text-brand-deep" : "text-white/90 hover:bg-white/10"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}

@@ -1,0 +1,341 @@
+openapi: 3.1.0
+info:
+  title: LetsAgri Platform API
+  version: 1.0.0
+  description: |
+    Unified REST contract for LetsAgri web (Next.js 16) and mobile (KMP + Compose Multiplatform).
+    Phase 1 implements Public CMS, Brand Configuration, Knowledge Articles, FAQs, Contact Enquiries, and Admin Audit endpoints.
+    Indicative Phase 2–7 paths are documented for client contract alignment.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Spring Boot API
+  - url: https://api.letsagri.com/api/v1
+    description: Production (illustrative)
+tags:
+  - name: Site & CMS
+  - name: Enquiries
+  - name: Admin
+  - name: Future Phases (Contract Preview)
+paths:
+  /public/site-config:
+    get:
+      tags: [Site & CMS]
+      summary: Fetch CMS-managed brand identity, contact details, languages, and hero stats
+      parameters:
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: Site configuration payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteConfig'
+  /public/banners:
+    get:
+      tags: [Site & CMS]
+      summary: List active homepage banners
+      parameters:
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: Active banners
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CmsBanner'
+  /public/articles:
+    get:
+      tags: [Site & CMS]
+      summary: List published knowledge articles and training resources
+      parameters:
+        - $ref: '#/components/parameters/Locale'
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Paginated articles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageArticle'
+  /public/faqs:
+    get:
+      tags: [Site & CMS]
+      summary: List published FAQs
+      parameters:
+        - $ref: '#/components/parameters/Locale'
+      responses:
+        '200':
+          description: FAQ list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FaqItem'
+  /public/enquiries:
+    post:
+      tags: [Enquiries]
+      summary: Submit a public contact or partnership enquiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEnquiryRequest'
+      responses:
+        '201':
+          description: Enquiry recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnquiryRecord'
+        '400':
+          description: Validation error
+  /admin/site-config:
+    put:
+      tags: [Admin]
+      summary: Update CMS brand & site settings (requires ADMIN role)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteConfig'
+      responses:
+        '200':
+          description: Updated site configuration
+  /admin/articles:
+    get:
+      tags: [Admin]
+      summary: List all articles including drafts
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Article list
+    post:
+      tags: [Admin]
+      summary: Create or draft a knowledge article
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticlePayload'
+      responses:
+        '201':
+          description: Created article
+  /admin/articles/{id}:
+    put:
+      tags: [Admin]
+      summary: Update an article
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Updated
+    delete:
+      tags: [Admin]
+      summary: Archive/delete an article
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Deleted
+  /admin/enquiries:
+    get:
+      tags: [Admin]
+      summary: Search and filter public enquiries
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [NEW, IN_REVIEW, RESOLVED, SPAM] }
+      responses:
+        '200':
+          description: Enquiry records
+  /admin/enquiries/{id}/status:
+    patch:
+      tags: [Admin]
+      summary: Update enquiry triage status
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [NEW, IN_REVIEW, RESOLVED, SPAM] }
+                note: { type: string }
+      responses:
+        '200':
+          description: Updated enquiry
+  /admin/audit-events:
+    get:
+      tags: [Admin]
+      summary: View recent immutable admin audit events
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Audit log list
+  /auth/register:
+    post:
+      tags: [Future Phases (Contract Preview)]
+      summary: Phase 2 — Register farmer or business account
+      responses:
+        '501':
+          description: Scheduled for Phase 2
+  /farmers/me:
+    get:
+      tags: [Future Phases (Contract Preview)]
+      summary: Phase 2 — Get authenticated farmer profile
+      responses:
+        '501':
+          description: Scheduled for Phase 2
+  /dashboard:
+    get:
+      tags: [Future Phases (Contract Preview)]
+      summary: Phase 3 — Aggregated farmer dashboard payload
+      responses:
+        '501':
+          description: Scheduled for Phase 3
+  /marketplace/listings:
+    get:
+      tags: [Future Phases (Contract Preview)]
+      summary: Phase 5 — Search approved produce & business listings
+      responses:
+        '501':
+          description: Scheduled for Phase 5
+  /marketplace/enquiries:
+    post:
+      tags: [Future Phases (Contract Preview)]
+      summary: Phase 5 — Submit direct buyer-to-seller enquiry (no checkout)
+      responses:
+        '501':
+          description: Scheduled for Phase 5
+  /crop-scans:
+    post:
+      tags: [Future Phases (Contract Preview)]
+      summary: Phase 6 — Create crop scan case and request signed GCS upload URL
+      responses:
+        '501':
+          description: Scheduled for Phase 6
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Locale:
+      name: locale
+      in: query
+      schema:
+        type: string
+        enum: [en, hi]
+        default: en
+  schemas:
+    SiteConfig:
+      type: object
+      properties:
+        brandName: { type: string, example: LetsAgri }
+        taglineEn: { type: string }
+        taglineHi: { type: string }
+        supportEmail: { type: string, format: email }
+        supportPhone: { type: string }
+        headquarters: { type: string }
+        ratingText: { type: string, example: "4.6 Star Pilot Rating" }
+        userCountText: { type: string, example: "12k+ Farmers & Partners" }
+        supportedLocales:
+          type: array
+          items: { type: string }
+        marketplaceMode: { type: string, enum: [LISTINGS_AND_ENQUIRIES] }
+        updatedAt: { type: string, format: date-time }
+    CmsBanner:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        locale: { type: string }
+        headline: { type: string }
+        subheadline: { type: string }
+        primaryCtaLabel: { type: string }
+        primaryCtaHref: { type: string }
+        secondaryCtaLabel: { type: string }
+        secondaryCtaHref: { type: string }
+        imageUrl: { type: string }
+        displayOrder: { type: integer }
+    ArticlePayload:
+      type: object
+      required: [slug, locale, category, title, summary, body, status]
+      properties:
+        slug: { type: string }
+        locale: { type: string, enum: [en, hi] }
+        category: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        body: { type: string }
+        sourceReference: { type: string }
+        reviewedBy: { type: string }
+        status: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+    PageArticle:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ArticlePayload' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer }
+    FaqItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        locale: { type: string }
+        category: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        displayOrder: { type: integer }
+    CreateEnquiryRequest:
+      type: object
+      required: [fullName, phoneOrEmail, enquiryType, message]
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        phoneOrEmail: { type: string, minLength: 5, maxLength: 160 }
+        state: { type: string, maxLength: 80 }
+        enquiryType: { type: string, enum: [FARMER, BUSINESS, BUYER, EXPERT, PARTNER, GENERAL] }
+        message: { type: string, minLength: 10, maxLength: 2000 }
+    EnquiryRecord:
+      allOf:
+        - $ref: '#/components/schemas/CreateEnquiryRequest'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [NEW, IN_REVIEW, RESOLVED, SPAM] }
+            createdAt: { type: string, format: date-time }

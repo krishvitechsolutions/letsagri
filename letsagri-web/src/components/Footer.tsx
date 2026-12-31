@@ -1,0 +1,50 @@
+"use client";
+
+import Link from "next/link";
+import { Leaf, Mail, MapPin, Phone } from "lucide-react";
+import { useApp } from "./AppProviders";
+import { UI_COPY } from "@/lib/i18n";
+
+export function Footer() {
+  const { locale, siteConfig } = useApp();
+  const copy = UI_COPY[locale];
+
+  return (
+    <footer className="mt-16 border-t border-border bg-brand-deep text-white/85">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-3">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 font-semibold text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-lime text-brand-deep">
+              <Leaf className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="text-lg">{siteConfig.brandName}</span>
+          </div>
+          <p className="text-sm text-white/70">
+            {locale === "hi" ? siteConfig.taglineHi : siteConfig.taglineEn}
+          </p>
+        </div>
+
+        <div className="space-y-2 text-sm">
+          <p className="font-semibold text-white">Platform</p>
+          <div className="flex flex-col gap-1.5 text-white/75">
+            <Link href="/dashboard" className="hover:text-brand-lime">Farmer Dashboard</Link>
+            <Link href="/marketplace" className="hover:text-brand-lime">Marketplace Enquiries</Link>
+            <Link href="/knowledge" className="hover:text-brand-lime">Knowledge & FAQs</Link>
+            <Link href="/admin" className="hover:text-brand-lime">Admin CMS Console</Link>
+          </div>
+        </div>
+
+        <div className="space-y-2 text-sm text-white/75">
+          <p className="font-semibold text-white">Contact</p>
+          <p className="flex items-center gap-2"><Mail className="h-4 w-4 text-brand-lime" /> {siteConfig.supportEmail}</p>
+          <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-brand-lime" /> {siteConfig.supportPhone}</p>
+          <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-brand-lime" /> {siteConfig.headquarters}</p>
+        </div>
+      </div>
+
+      <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-white/60">
+        <p>{copy.footerNote}</p>
+      </div>
+    </footer>
+  );
+}

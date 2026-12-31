@@ -1,0 +1,23 @@
+registry_version: "0.1.0-pilot"
+status: "DRAFT_PENDING_AGRONOMIST_VALIDATION"
+pilot_crops:
+  - crop: wheat
+    supported_varieties: []
+    issue_classes: ["rust_preliminary", "nitrogen_stress_visual", "healthy_leaf"]
+    min_confidence_threshold: 0.78
+  - crop: rice
+    supported_varieties: []
+    issue_classes: ["blast_preliminary", "leaf_blight_visual", "healthy_leaf"]
+    min_confidence_threshold: 0.80
+  - crop: cotton
+    supported_varieties: []
+    issue_classes: ["leaf_curl_visual", "bollworm_damage_visual", "healthy_leaf"]
+    min_confidence_threshold: 0.80
+  - crop: tomato
+    supported_varieties: []
+    issue_classes: ["early_blight_visual", "late_blight_visual", "healthy_leaf"]
+    min_confidence_threshold: 0.80
+safety_policy:
+  allow_chemical_dosage_output: false
+  require_expert_escalation_below_threshold: true
+  require_explicit_consent_for_training: true

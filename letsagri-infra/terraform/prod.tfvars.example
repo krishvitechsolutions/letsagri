@@ -1,0 +1,3 @@
+project_id  = "letsagri-prod-000000"
+region      = "asia-south1"
+environment = "prod"

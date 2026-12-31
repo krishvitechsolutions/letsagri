@@ -1,0 +1,341 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { CheckCircle2, ClipboardList, Layers, Newspaper, Settings, ShieldAlert } from "lucide-react";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { useApp } from "@/components/AppProviders";
+import type { Article, AuditEvent, EnquiryRecord, EnquiryStatus, ProductCategory, SiteConfig } from "@/lib/types";
+
+interface AdminState {
+  siteConfig: SiteConfig;
+  categories: ProductCategory[];
+  articles: Article[];
+  enquiries: EnquiryRecord[];
+  auditEvents: AuditEvent[];
+}
+
+export default function AdminCmsPage() {
+  const { refreshSiteConfig } = useApp();
+  const [data, setData] = useState<AdminState | null>(null);
+  const [tab, setTab] = useState<"settings" | "categories" | "articles" | "enquiries" | "audit">("settings");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Forms
+  const [brandForm, setBrandForm] = useState<Partial<SiteConfig>>({});
+  const [catSlug, setCatSlug] = useState("");
+  const [catEn, setCatEn] = useState("");
+  const [catHi, setCatHi] = useState("");
+  const [catApproval, setCatApproval] = useState(false);
+
+  const [artTitle, setArtTitle] = useState("");
+  const [artCategory, setArtCategory] = useState("Sustainable Farming");
+  const [artSummary, setArtSummary] = useState("");
+  const [artBody, setArtBody] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: AdminState | null) => {
+        if (!active || !json) return;
+        setData(json);
+        setBrandForm(json.siteConfig);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const flash = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 3500);
+  };
+
+  const saveSettings = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "UPDATE_SITE_CONFIG", payload: brandForm }),
+    });
+    if (res.ok) {
+      setData(await res.json());
+      await refreshSiteConfig();
+      flash("Branding & site settings updated live across the site + audit logged.");
+    }
+  };
+
+  const addCategory = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "CREATE_CATEGORY",
+        payload: { slug: catSlug, nameEn: catEn, nameHi: catHi, requiresApproval: catApproval },
+      }),
+    });
+    if (res.ok) {
+      setData(await res.json());
+      setCatSlug("");
+      setCatEn("");
+      setCatHi("");
+      setCatApproval(false);
+      flash("New configurable category added + audit logged.");
+    }
+  };
+
+  const addArticle = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "CREATE_ARTICLE",
+        payload: {
+          locale: "en",
+          category: artCategory,
+          title: artTitle,
+          summary: artSummary,
+          body: artBody,
+          status: "PUBLISHED",
+        },
+      }),
+    });
+    if (res.ok) {
+      setData(await res.json());
+      setArtTitle("");
+      setArtSummary("");
+      setArtBody("");
+      flash("Article published + audit logged.");
+    }
+  };
+
+  const triageEnquiry = async (id: string, status: EnquiryStatus) => {
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "TRIAGE_ENQUIRY", payload: { id, status } }),
+    });
+    if (res.ok) {
+      setData(await res.json());
+      flash(`Enquiry marked ${status} + audit logged.`);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <Navbar />
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-ink">
+              Admin CMS & Governance Console
+            </h1>
+            <p className="text-sm text-ink-muted">
+              No hardcoding: manage branding, categories, content, enquiries, and immutable audit logs here.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
+            <ShieldAlert className="h-3.5 w-3.5" /> Phase 1 Preview (ROLE_ADMIN enforced in Spring Boot)
+          </span>
+        </div>
+
+        {notice && (
+          <div className="mb-5 flex items-center gap-2 rounded-2xl border border-status-healthy/30 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
+            <CheckCircle2 className="h-4 w-4 text-status-healthy" /> {notice}
+          </div>
+        )}
+
+        <div className="mb-6 flex flex-wrap gap-2">
+          {[
+            { id: "settings", label: "Brand & Settings", icon: Settings },
+            { id: "categories", label: "Categories", icon: Layers },
+            { id: "articles", label: "Articles", icon: Newspaper },
+            { id: "enquiries", label: "Enquiries", icon: ClipboardList },
+            { id: "audit", label: "Audit Log", icon: ShieldAlert },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id as typeof tab)}
+              className={`inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 text-sm font-medium transition ${
+                tab === item.id
+                  ? "bg-brand-forest text-white"
+                  : "border border-border bg-surface text-ink-muted hover:border-brand-forest/40"
+              }`}
+            >
+              <item.icon className="h-4 w-4" />
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {!data ? (
+          <div className="h-64 animate-pulse rounded-3xl bg-border/50" />
+        ) : (
+          <div className="rounded-3xl border border-border bg-surface p-6">
+            {tab === "settings" && (
+              <form onSubmit={saveSettings} className="grid gap-4 sm:grid-cols-2">
+                {(
+                  [
+                    ["brandName", "Brand Name"],
+                    ["ratingText", "Hero Rating Badge"],
+                    ["userCountText", "Hero User Count Badge"],
+                    ["supportEmail", "Support Email"],
+                    ["supportPhone", "Support Phone"],
+                    ["headquarters", "Headquarters / Reach"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="space-y-1 text-sm">
+                    <span className="font-medium">{label}</span>
+                    <input
+                      required
+                      value={String(brandForm[key] ?? "")}
+                      onChange={(e) => setBrandForm({ ...brandForm, [key]: e.target.value })}
+                      className="min-h-[44px] w-full rounded-xl border border-border px-3"
+                    />
+                  </label>
+                ))}
+                <label className="space-y-1 text-sm sm:col-span-2">
+                  <span className="font-medium">Tagline (English)</span>
+                  <input
+                    required
+                    value={String(brandForm.taglineEn ?? "")}
+                    onChange={(e) => setBrandForm({ ...brandForm, taglineEn: e.target.value })}
+                    className="min-h-[44px] w-full rounded-xl border border-border px-3"
+                  />
+                </label>
+                <label className="space-y-1 text-sm sm:col-span-2">
+                  <span className="font-medium">Tagline (Hindi)</span>
+                  <input
+                    required
+                    value={String(brandForm.taglineHi ?? "")}
+                    onChange={(e) => setBrandForm({ ...brandForm, taglineHi: e.target.value })}
+                    className="min-h-[44px] w-full rounded-xl border border-border px-3"
+                  />
+                </label>
+                <div className="sm:col-span-2">
+                  <button type="submit" className="min-h-[44px] rounded-full bg-brand-forest px-6 text-sm font-semibold text-white">
+                    Save & Broadcast Changes
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {tab === "categories" && (
+              <div className="space-y-6">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {data.categories.map((cat) => (
+                    <div key={cat.id} className="rounded-2xl border border-border bg-canvas/50 p-4 text-sm">
+                      <p className="font-semibold text-ink">{cat.nameEn} / {cat.nameHi}</p>
+                      <p className="text-xs text-ink-muted">slug: <code>{cat.slug}</code></p>
+                      <p className="mt-1 text-xs">
+                        {cat.requiresApproval ? "Requires Seller Approval" : "Open Category"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <form onSubmit={addCategory} className="grid gap-3 border-t border-border pt-5 sm:grid-cols-4">
+                  <input required placeholder="slug (e.g. spices)" value={catSlug} onChange={(e) => setCatSlug(e.target.value)} className="min-h-[42px] rounded-xl border border-border px-3 text-sm" />
+                  <input required placeholder="Name (EN)" value={catEn} onChange={(e) => setCatEn(e.target.value)} className="min-h-[42px] rounded-xl border border-border px-3 text-sm" />
+                  <input required placeholder="नाम (HI)" value={catHi} onChange={(e) => setCatHi(e.target.value)} className="min-h-[42px] rounded-xl border border-border px-3 text-sm" />
+                  <label className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={catApproval} onChange={(e) => setCatApproval(e.target.checked)} />
+                    Approval required
+                  </label>
+                  <button type="submit" className="min-h-[42px] rounded-full bg-brand-forest px-5 text-sm font-semibold text-white sm:col-span-4 sm:w-fit">
+                    Add Configurable Category
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {tab === "articles" && (
+              <div className="space-y-6">
+                <form onSubmit={addArticle} className="grid gap-3 border-b border-border pb-6">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input required minLength={5} placeholder="Article Title" value={artTitle} onChange={(e) => setArtTitle(e.target.value)} className="min-h-[42px] rounded-xl border border-border px-3 text-sm" />
+                    <input required placeholder="Category" value={artCategory} onChange={(e) => setArtCategory(e.target.value)} className="min-h-[42px] rounded-xl border border-border px-3 text-sm" />
+                  </div>
+                  <input required minLength={10} placeholder="Short summary" value={artSummary} onChange={(e) => setArtSummary(e.target.value)} className="min-h-[42px] rounded-xl border border-border px-3 text-sm" />
+                  <textarea required minLength={20} rows={3} placeholder="Body text..." value={artBody} onChange={(e) => setArtBody(e.target.value)} className="rounded-xl border border-border p-3 text-sm" />
+                  <button type="submit" className="min-h-[42px] w-fit rounded-full bg-brand-forest px-6 text-sm font-semibold text-white">
+                    Publish Article
+                  </button>
+                </form>
+
+                <div className="space-y-2.5">
+                  {data.articles.map((art) => (
+                    <div key={art.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border p-4 text-sm">
+                      <div>
+                        <p className="font-semibold text-ink">{art.title}</p>
+                        <p className="text-xs text-ink-muted">{art.category} • {art.locale.toUpperCase()} • {art.status}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {tab === "enquiries" && (
+              <div className="space-y-3">
+                {data.enquiries.map((enq) => (
+                  <div key={enq.id} className="rounded-2xl border border-border p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-ink">{enq.fullName} <span className="text-xs font-normal text-ink-muted">({enq.enquiryType})</span></p>
+                        <p className="text-xs text-ink-muted">{enq.phoneOrEmail} • {enq.state ?? "India"}</p>
+                      </div>
+                      <select
+                        value={enq.status}
+                        onChange={(e) => triageEnquiry(enq.id, e.target.value as EnquiryStatus)}
+                        className="min-h-[36px] rounded-full border border-border bg-canvas px-3 text-xs font-semibold"
+                      >
+                        <option value="NEW">NEW</option>
+                        <option value="IN_REVIEW">IN_REVIEW</option>
+                        <option value="RESOLVED">RESOLVED</option>
+                        <option value="SPAM">SPAM</option>
+                      </select>
+                    </div>
+                    <p className="mt-2 text-xs text-ink/90">{enq.message}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === "audit" && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border text-ink-muted">
+                      <th className="py-2 pr-4">Time (UTC)</th>
+                      <th className="py-2 pr-4">Actor</th>
+                      <th className="py-2 pr-4">Action</th>
+                      <th className="py-2">Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.auditEvents.map((ev) => (
+                      <tr key={ev.id} className="border-b border-border/50">
+                        <td className="py-2.5 pr-4 tabular-nums whitespace-nowrap text-ink-muted">
+                          {ev.createdAt.replace("T", " ").slice(0, 19)}
+                        </td>
+                        <td className="py-2.5 pr-4 font-medium">{ev.actor}</td>
+                        <td className="py-2.5 pr-4"><code>{ev.action}</code></td>
+                        <td className="py-2.5 text-ink/90">{ev.summary}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+      <Footer />
+    </div>
+  );
+}

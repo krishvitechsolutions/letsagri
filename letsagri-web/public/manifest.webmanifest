@@ -1,0 +1,11 @@
+{
+  "name": "LetsAgri",
+  "short_name": "LetsAgri",
+  "description": "Tailored agricultural services, sustainable crop guidance, and direct marketplace enquiries across India.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F5F2",
+  "theme_color": "#1C6B37",
+  "lang": "en-IN",
+  "icons": []
+}
