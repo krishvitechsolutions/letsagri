@@ -18,6 +18,7 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
     { href: "/dashboard", label: copy.dashboard },
     { href: "/portal/profile", label: locale === "hi" ? "मेरे खेत" : "My Farms" },
     { href: "/communities", label: locale === "hi" ? "समुदाय" : "Groups" },
+    { href: "/crop-scan", label: locale === "hi" ? "स्कैन" : "Scan" },
     { href: "/marketplace", label: copy.marketplace },
     { href: "/knowledge", label: copy.knowledge },
     { href: "/admin", label: copy.admin },
