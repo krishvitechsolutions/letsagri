@@ -2,12 +2,14 @@ package com.letsagri.shared.api
 
 import com.letsagri.shared.model.Article
 import com.letsagri.shared.model.CreateEnquiryRequest
+import com.letsagri.shared.model.CropCalendarViewDto
 import com.letsagri.shared.model.FarmDto
 import com.letsagri.shared.model.OtpVerifyRequest
 import com.letsagri.shared.model.PageResponse
 import com.letsagri.shared.model.ProductCategory
 import com.letsagri.shared.model.RegisterAccountRequest
 import com.letsagri.shared.model.SiteConfig
+import com.letsagri.shared.model.WeatherSummaryDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -75,4 +77,13 @@ class LetsAgriApiClient(
             setBody(request)
         }
     }
+
+    suspend fun fetchCropCalendarTemplates(): List<CropCalendarViewDto> =
+        httpClient.get("$baseUrl/public/crop-calendar/templates").body()
+
+    suspend fun fetchWeatherSummary(state: String, district: String): WeatherSummaryDto =
+        httpClient.get("$baseUrl/weather/summary") {
+            parameter("state", state)
+            parameter("district", district)
+        }.body()
 }
