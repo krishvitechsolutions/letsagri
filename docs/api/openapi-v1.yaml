@@ -429,20 +429,63 @@ paths:
       responses:
         '200':
           description: Report resolved
-  /marketplace/listings:
+  /public/marketplace/listings:
     get:
-      tags: [Future Phases (Contract Preview)]
-      summary: Phase 5 — Search approved produce & business listings
+      tags: [Marketplace (Phase 5)]
+      summary: Search active APPROVED farmer produce and verified business listings (no checkout)
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          schema: { type: string }
       responses:
-        '501':
-          description: Scheduled for Phase 5
+        '200':
+          description: Approved public listings
+  /marketplace/listings:
+    post:
+      tags: [Marketplace (Phase 5)]
+      summary: Submit listing (PENDING_REVIEW; restricted categories require APPROVED business verification -> 403 otherwise)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Listing created in PENDING_REVIEW
   /marketplace/enquiries:
     post:
-      tags: [Future Phases (Contract Preview)]
-      summary: Phase 5 — Submit direct buyer-to-seller enquiry (no checkout)
+      tags: [Marketplace (Phase 5)]
+      summary: Submit direct buyer-to-seller enquiry on an APPROVED listing (no payment collection)
+      security: [{ bearerAuth: [] }]
       responses:
-        '501':
-          description: Scheduled for Phase 5
+        '201':
+          description: Direct enquiry logged
+  /marketplace/enquiries/{id}/reply:
+    post:
+      tags: [Marketplace (Phase 5)]
+      summary: Seller reply to direct buyer enquiry (403 for non-sellers)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Reply saved
+  /marketplace/listings/{id}/report:
+    post:
+      tags: [Marketplace (Phase 5)]
+      summary: Report a suspicious or misleading listing
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Report opened
+  /admin/marketplace/listings/{id}/status:
+    patch:
+      tags: [Admin]
+      summary: Approve, pause, reject, or remove listing (writes immutable audit event)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Listing status updated
   /crop-scans:
     post:
       tags: [Future Phases (Contract Preview)]

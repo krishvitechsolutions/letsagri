@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, MapPin, Search, ShieldCheck, Star, X } from "lucide-react";
+import { CheckCircle2, MapPin, Plus, Search, ShieldCheck, Star, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useApp } from "@/components/AppProviders";
@@ -21,6 +21,35 @@ export default function MarketplacePage() {
   const [buyerContact, setBuyerContact] = useState("");
   const [buyerNote, setBuyerNote] = useState("");
   const [enquirySent, setEnquirySent] = useState(false);
+  const [showPostModal, setShowPostModal] = useState(false);
+  const [postNotice, setPostNotice] = useState<string | null>(null);
+  const [newListing, setNewListing] = useState({
+    categorySlug: "grains",
+    nameEn: "",
+    sellerName: "",
+    location: "",
+    priceInr: "2500",
+    unit: "quintal",
+    season: "Rabi" as "Rabi" | "Kharif" | "Seasonal",
+    description: "",
+  });
+
+  const submitNewListing = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/phase5", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "CREATE_LISTING",
+        payload: { ...newListing, priceInr: Number(newListing.priceInr) },
+      }),
+    });
+    if (res.ok) {
+      setShowPostModal(false);
+      setPostNotice("Listing submitted for admin review (hidden from public search until APPROVED).");
+      setNewListing({ ...newListing, nameEn: "", description: "" });
+    }
+  };
 
   // Pull configurable categories from CMS API (no hardcoded categories!)
   useEffect(() => {
@@ -86,11 +115,26 @@ export default function MarketplacePage() {
             />
           </div>
 
-          <div className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-brand-sage-soft px-4 text-sm font-medium text-brand-deep">
-            <MapPin className="h-4 w-4 text-brand-forest" />
-            <span>India-wide Listings • INR (₹)</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-brand-sage-soft px-4 text-sm font-medium text-brand-deep">
+              <MapPin className="h-4 w-4 text-brand-forest" />
+              <span>India-wide • INR (₹)</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPostModal(true)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-brand-forest px-5 text-xs font-semibold text-white hover:brightness-110"
+            >
+              <Plus className="h-4 w-4" /> Post Listing
+            </button>
           </div>
         </div>
+
+        {postNotice && (
+          <div className="mb-4 rounded-2xl border border-status-healthy/30 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-950">
+            {postNotice}
+          </div>
+        )}
 
         {/* Category Pills driven by Admin CMS */}
         <div className="mb-6 flex flex-wrap items-center gap-2">
@@ -277,6 +321,43 @@ export default function MarketplacePage() {
                 </button>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {showPostModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl bg-surface p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-ink">Publish Marketplace Listing</h2>
+              <button type="button" onClick={() => setShowPostModal(false)} aria-label="Close modal">
+                <X className="h-5 w-5 text-ink-muted" />
+              </button>
+            </div>
+            <form onSubmit={submitNewListing} className="space-y-3 text-sm">
+              <p className="rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-900">
+                New listings enter <strong>PENDING_REVIEW</strong>. Restricted categories (seeds/inputs) require verified business approval on the server.
+              </p>
+              <select value={newListing.categorySlug} onChange={(e) => setNewListing({ ...newListing, categorySlug: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3">
+                {categories.map((c) => <option key={c.slug} value={c.slug}>{c.nameEn}</option>)}
+              </select>
+              <input required minLength={3} placeholder="Crop / Product Title" value={newListing.nameEn} onChange={(e) => setNewListing({ ...newListing, nameEn: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3" />
+              <div className="grid grid-cols-2 gap-2">
+                <input required placeholder="Seller / Farm Name" value={newListing.sellerName} onChange={(e) => setNewListing({ ...newListing, sellerName: e.target.value })} className="min-h-[42px] rounded-xl border border-border px-3" />
+                <input required placeholder="District, State" value={newListing.location} onChange={(e) => setNewListing({ ...newListing, location: e.target.value })} className="min-h-[42px] rounded-xl border border-border px-3" />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <input required type="number" min="1" placeholder="Price ₹" value={newListing.priceInr} onChange={(e) => setNewListing({ ...newListing, priceInr: e.target.value })} className="min-h-[42px] rounded-xl border border-border px-3" />
+                <input required placeholder="Unit" value={newListing.unit} onChange={(e) => setNewListing({ ...newListing, unit: e.target.value })} className="min-h-[42px] rounded-xl border border-border px-3" />
+                <select value={newListing.season} onChange={(e) => setNewListing({ ...newListing, season: e.target.value as "Rabi" | "Kharif" | "Seasonal" })} className="min-h-[42px] rounded-xl border border-border px-2">
+                  <option value="Rabi">Rabi</option>
+                  <option value="Kharif">Kharif</option>
+                  <option value="Seasonal">Seasonal</option>
+                </select>
+              </div>
+              <textarea required minLength={10} rows={3} placeholder="Quality, grade, availability details..." value={newListing.description} onChange={(e) => setNewListing({ ...newListing, description: e.target.value })} className="w-full rounded-xl border border-border p-3" />
+              <button type="submit" className="min-h-[44px] w-full rounded-full bg-brand-forest font-semibold text-white">Submit for Review</button>
+            </form>
           </div>
         </div>
       )}
