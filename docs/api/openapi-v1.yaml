@@ -367,6 +367,68 @@ paths:
       responses:
         '200':
           description: Dashboard summary payload
+  /public/communities:
+    get:
+      tags: [Communities (Phase 4)]
+      summary: Public discovery of active PUBLIC farmer communities
+      responses:
+        '200':
+          description: Public communities
+  /communities:
+    post:
+      tags: [Communities (Phase 4)]
+      summary: Create a PUBLIC, PRIVATE, or INVITE_ONLY community (creator becomes OWNER)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Created
+  /communities/{id}/join:
+    post:
+      tags: [Communities (Phase 4)]
+      summary: Join a community (ACTIVE for PUBLIC, PENDING request for PRIVATE/INVITE_ONLY)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Membership created
+  /communities/{id}/posts:
+    get:
+      tags: [Communities (Phase 4)]
+      summary: List active posts (403 for non-members on PRIVATE/INVITE_ONLY)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Posts
+    post:
+      tags: [Communities (Phase 4)]
+      summary: Publish a community discussion post (expertVerified defaults to false)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Post created
+  /moderation/reports:
+    post:
+      tags: [Moderation (Phase 4)]
+      summary: Report a post, comment, or community for moderator review
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Report opened
+  /admin/moderation/reports:
+    get:
+      tags: [Admin]
+      summary: List moderation report queue
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Reports list
+  /admin/moderation/reports/{id}/decision:
+    patch:
+      tags: [Admin]
+      summary: Resolve moderation report (ACTION_TAKEN removes content + writes immutable audit event)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Report resolved
   /marketplace/listings:
     get:
       tags: [Future Phases (Contract Preview)]

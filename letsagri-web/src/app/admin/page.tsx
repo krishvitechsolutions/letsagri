@@ -1,10 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { BadgeCheck, CheckCircle2, ClipboardList, Layers, Newspaper, Settings, ShieldAlert } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ClipboardList, Flag, Layers, Newspaper, Settings, ShieldAlert } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useApp } from "@/components/AppProviders";
+import type { ModerationReportView } from "@/lib/phase4-store";
 import type {
   Article,
   AuditEvent,
@@ -28,7 +29,8 @@ export default function AdminCmsPage() {
   const { refreshSiteConfig } = useApp();
   const [data, setData] = useState<AdminState | null>(null);
   const [verifications, setVerifications] = useState<VerificationItem[]>([]);
-  const [tab, setTab] = useState<"settings" | "categories" | "articles" | "enquiries" | "verifications" | "audit">("settings");
+  const [reports, setReports] = useState<ModerationReportView[]>([]);
+  const [tab, setTab] = useState<"settings" | "categories" | "articles" | "enquiries" | "verifications" | "moderation" | "audit">("settings");
   const [notice, setNotice] = useState<string | null>(null);
 
   // Forms
@@ -48,14 +50,16 @@ export default function AdminCmsPage() {
     Promise.all([
       fetch("/api/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/phase2", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/phase4", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([adminJson, p2Json]: [AdminState | null, { verifications?: VerificationItem[] } | null]) => {
+      .then(([adminJson, p2Json, p4Json]: [AdminState | null, { verifications?: VerificationItem[] } | null, { reports?: ModerationReportView[] } | null]) => {
         if (!active) return;
         if (adminJson) {
           setData(adminJson);
           setBrandForm(adminJson.siteConfig);
         }
         if (p2Json?.verifications) setVerifications(p2Json.verifications);
+        if (p4Json?.reports) setReports(p4Json.reports);
       })
       .catch(() => {});
     return () => {
@@ -189,6 +193,7 @@ export default function AdminCmsPage() {
             { id: "articles", label: "Articles", icon: Newspaper },
             { id: "enquiries", label: "Enquiries", icon: ClipboardList },
             { id: "verifications", label: "Verifications", icon: BadgeCheck },
+            { id: "moderation", label: "Moderation", icon: Flag },
             { id: "audit", label: "Audit Log", icon: ShieldAlert },
           ].map((item) => (
             <button
@@ -363,6 +368,68 @@ export default function AdminCmsPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {tab === "moderation" && (
+              <div className="space-y-3">
+                {reports.length === 0 ? (
+                  <p className="text-sm text-ink-muted">No open community reports. Flag a post on <code>/communities</code> to test moderation.</p>
+                ) : (
+                  reports.map((rep) => (
+                    <div key={rep.id} className="rounded-2xl border border-border p-4 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-semibold text-ink">{rep.entityType} • {rep.reason}</p>
+                          {rep.postSnippet && <p className="text-xs text-ink-muted">&ldquo;{rep.postSnippet}&rdquo;</p>}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full bg-canvas px-3 py-1 text-xs font-semibold">{rep.status}</span>
+                          {rep.status === "OPEN" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch("/api/phase4", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ action: "DECIDE_REPORT", payload: { id: rep.id, status: "ACTION_TAKEN" } }),
+                                  });
+                                  if (res.ok) {
+                                    setReports((await res.json()).reports ?? []);
+                                    const adminRes = await fetch("/api/admin", { cache: "no-store" });
+                                    if (adminRes.ok) setData(await adminRes.json());
+                                    flash("Content removed + audit logged.");
+                                  }
+                                }}
+                                className="min-h-[34px] rounded-full bg-status-alert px-3 text-xs font-semibold text-white"
+                              >
+                                Remove Content
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch("/api/phase4", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ action: "DECIDE_REPORT", payload: { id: rep.id, status: "DISMISSED" } }),
+                                  });
+                                  if (res.ok) {
+                                    setReports((await res.json()).reports ?? []);
+                                    flash("Report dismissed + audit logged.");
+                                  }
+                                }}
+                                className="min-h-[34px] rounded-full border border-border px-3 text-xs font-semibold"
+                              >
+                                Dismiss
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             )}
 
