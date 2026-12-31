@@ -533,6 +533,67 @@ paths:
       responses:
         '200':
           description: Expert review recorded
+  /public/experts:
+    get:
+      tags: [Advisory & Training (Phase 7)]
+      summary: List APPROVED verified agriculture experts only
+      responses:
+        '200':
+          description: Verified experts
+  /experts/apply:
+    post:
+      tags: [Advisory & Training (Phase 7)]
+      summary: Apply for expert verification (starts PENDING)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Application submitted
+  /admin/experts/{id}/status:
+    patch:
+      tags: [Admin]
+      summary: Approve or reject expert verification (+ immutable audit event)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Updated
+  /advisory/questions:
+    get:
+      tags: [Advisory & Training (Phase 7)]
+      summary: List authenticated farmer's advisory questions
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Questions
+    post:
+      tags: [Advisory & Training (Phase 7)]
+      summary: Submit an advisory question
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Question created
+  /advisory/questions/{id}/respond:
+    post:
+      tags: [Advisory & Training (Phase 7)]
+      summary: Verified expert answer requiring evidenceSources and limitationsNote (403 for unapproved users)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Response saved
+  /public/training:
+    get:
+      tags: [Advisory & Training (Phase 7)]
+      summary: List upcoming training sessions and webinars
+      responses:
+        '200':
+          description: Training sessions
+  /training/{sessionId}/register:
+    post:
+      tags: [Advisory & Training (Phase 7)]
+      summary: Idempotent registration for a training session
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Registered
 components:
   securitySchemes:
     bearerAuth:
