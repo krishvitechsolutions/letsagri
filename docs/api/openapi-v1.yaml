@@ -594,6 +594,37 @@ paths:
       responses:
         '201':
           description: Registered
+  /public/languages:
+    get:
+      tags: [Platform Intelligence (Phase 8)]
+      summary: List configured Indian languages with rollout status, coverage %, and fallback locale
+      responses:
+        '200':
+          description: Language catalog
+  /admin/languages/{code}/status:
+    patch:
+      tags: [Admin]
+      summary: Update language rollout status (PLANNED/REVIEW/LIVE) + coverage % (+ audit event)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Updated language
+  /appeals:
+    post:
+      tags: [Platform Intelligence (Phase 8)]
+      summary: Submit an appeal on a moderation, listing, verification, or account decision
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Appeal opened
+  /admin/analytics/summary:
+    get:
+      tags: [Admin]
+      summary: Non-PII aggregated platform KPIs computed from PostgreSQL tables
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: KPI snapshot
 components:
   securitySchemes:
     bearerAuth:
