@@ -487,12 +487,52 @@ paths:
         '200':
           description: Listing status updated
   /crop-scans:
-    post:
-      tags: [Future Phases (Contract Preview)]
-      summary: Phase 6 — Create crop scan case and request signed GCS upload URL
+    get:
+      tags: [AI Crop Scan (Phase 6)]
+      summary: List authenticated farmer's own crop scan cases
+      security: [{ bearerAuth: [] }]
       responses:
-        '501':
-          description: Scheduled for Phase 6
+        '200':
+          description: Scan cases
+    post:
+      tags: [AI Crop Scan (Phase 6)]
+      summary: Create crop scan case with explicit separate trainingConsentGranted flag and receive private signed upload spec
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Scan case created
+  /crop-scans/{scanId}/complete:
+    post:
+      tags: [AI Crop Scan (Phase 6)]
+      summary: Run safety-policy evaluation (allowDosageGuidance is always false; routes poor/unsupported/low-confidence cases)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: AI preliminary result stored
+  /crop-scans/{scanId}:
+    get:
+      tags: [AI Crop Scan (Phase 6)]
+      summary: Get private scan case detail, AI result, and separate expert reviews (403 for non-owners)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Scan detail
+  /crop-scans/{scanId}/expert-review:
+    post:
+      tags: [AI Crop Scan (Phase 6)]
+      summary: Escalate own crop scan case for verified agronomist review
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Case escalated
+  /admin/crop-scans/{scanId}/review:
+    post:
+      tags: [Admin]
+      summary: Record expert review/override preserving original AI result separately + audit event
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Expert review recorded
 components:
   securitySchemes:
     bearerAuth:
