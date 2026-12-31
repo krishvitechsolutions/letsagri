@@ -45,3 +45,12 @@ letsagri:
     username: ${LETSAGRI_ADMIN_USERNAME:admin@letsagri.local}
     # MUST be overridden via Secret Manager in staging/prod
     password: ${LETSAGRI_ADMIN_PASSWORD:change-me-in-env}
+  jwt:
+    # MUST be overridden with a 32+ byte random secret from Secret Manager in staging/prod
+    secret: ${LETSAGRI_JWT_SECRET:letsagri-dev-only-jwt-secret-change-in-production-32bytes!}
+    issuer: ${LETSAGRI_JWT_ISSUER:letsagri}
+    access-ttl-seconds: ${LETSAGRI_JWT_ACCESS_TTL_SECONDS:900}
+    refresh-ttl-days: ${LETSAGRI_JWT_REFRESH_TTL_DAYS:14}
+  rate-limit:
+    auth-per-minute: ${LETSAGRI_RATE_LIMIT_AUTH_PER_MINUTE:20}
+    enquiry-per-minute: ${LETSAGRI_RATE_LIMIT_ENQUIRY_PER_MINUTE:10}

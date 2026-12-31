@@ -27,4 +27,9 @@ public interface IdentityRepositories {
         List<VerificationRecord> findAllByOrderByCreatedAtDesc();
         List<VerificationRecord> findByUserIdOrderByCreatedAtDesc(UUID userId);
     }
+
+    interface RefreshTokenRepo extends JpaRepository<RefreshToken, UUID> {
+        Optional<RefreshToken> findByTokenHash(String tokenHash);
+        List<RefreshToken> findByUserIdAndRevokedAtIsNull(UUID userId);
+    }
 }

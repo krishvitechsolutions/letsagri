@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Positive;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -72,7 +74,8 @@ public class FarmerController {
 
     @PutMapping("/farmers/profile")
     @Transactional
-    public FarmerProfile upsertProfile(@Valid @RequestBody UpsertFarmerProfileRequest req) {
+    public FarmerProfile upsertProfile(@Valid @RequestBody UpsertFarmerProfileRequest req, Authentication auth) {
+        assertSelfOrAdmin(req.userId(), auth);
         var existing = profileRepo.findByUserId(req.userId());
         if (existing.isPresent()) {
             var p = existing.get();
@@ -88,7 +91,8 @@ public class FarmerController {
     }
 
     @GetMapping("/farmers/{userId}/farms")
-    public List<Farm> listFarms(@PathVariable UUID userId) {
+    public List<Farm> listFarms(@PathVariable UUID userId, Authentication auth) {
+        assertSelfOrAdmin(userId, auth);
         var profile = profileRepo.findByUserId(userId)
             .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found"));
         return farmRepo.findByFarmerProfileIdOrderByCreatedAtDesc(profile.getId());
@@ -96,10 +100,11 @@ public class FarmerController {
 
     @PostMapping("/farms")
     @Transactional
-    public ResponseEntity<Farm> createFarm(@Valid @RequestBody CreateFarmRequest req) {
-        if (!profileRepo.existsById(req.farmerProfileId())) {
-            throw new ResourceNotFoundException("Farmer profile not found");
-        }
+    public ResponseEntity<Farm> createFarm(@Valid @RequestBody CreateFarmRequest req, Authentication auth) {
+        var profile = profileRepo.findById(req.farmerProfileId())
+            .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found"));
+        assertSelfOrAdmin(profile.getUserId(), auth);
+
         var saved = farmRepo.save(new Farm(
             req.farmerProfileId(), req.farmName(), req.totalAreaAcres(),
             req.soilType(), req.irrigationType(), req.state(), req.district()
@@ -108,20 +113,42 @@ public class FarmerController {
     }
 
     @GetMapping("/farms/{farmId}/plots")
-    public List<FarmPlot> listPlots(@PathVariable UUID farmId) {
+    public List<FarmPlot> listPlots(@PathVariable UUID farmId, Authentication auth) {
+        assertFarmOwnerOrAdmin(farmId, auth);
         return plotRepo.findByFarmIdOrderByCreatedAtDesc(farmId);
     }
 
     @PostMapping("/farms/{farmId}/plots")
     @Transactional
-    public ResponseEntity<FarmPlot> createPlot(@PathVariable UUID farmId, @Valid @RequestBody CreatePlotRequest req) {
-        if (!farmRepo.existsById(farmId)) {
-            throw new ResourceNotFoundException("Farm not found");
-        }
+    public ResponseEntity<FarmPlot> createPlot(
+        @PathVariable UUID farmId,
+        @Valid @RequestBody CreatePlotRequest req,
+        Authentication auth
+    ) {
+        assertFarmOwnerOrAdmin(farmId, auth);
         var saved = plotRepo.save(new FarmPlot(
             farmId, req.plotName(), req.areaAcres(), req.cropName(),
             req.cropVariety(), req.sowingDate(), req.growthStage()
         ));
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    private void assertFarmOwnerOrAdmin(UUID farmId, Authentication auth) {
+        var farm = farmRepo.findById(farmId)
+            .orElseThrow(() -> new ResourceNotFoundException("Farm not found"));
+        var profile = profileRepo.findById(farm.getFarmerProfileId())
+            .orElseThrow(() -> new ResourceNotFoundException("Farmer profile not found"));
+        assertSelfOrAdmin(profile.getUserId(), auth);
+    }
+
+    private void assertSelfOrAdmin(UUID ownerUserId, Authentication auth) {
+        if (auth == null) {
+            throw new SecurityException("Authentication required.");
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin && !ownerUserId.toString().equals(auth.getName())) {
+            throw new AccessDeniedException("You do not have permission to access this resource.");
+        }
     }
 }
