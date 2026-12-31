@@ -1,11 +1,20 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { CheckCircle2, ClipboardList, Layers, Newspaper, Settings, ShieldAlert } from "lucide-react";
+import { BadgeCheck, CheckCircle2, ClipboardList, Layers, Newspaper, Settings, ShieldAlert } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useApp } from "@/components/AppProviders";
-import type { Article, AuditEvent, EnquiryRecord, EnquiryStatus, ProductCategory, SiteConfig } from "@/lib/types";
+import type {
+  Article,
+  AuditEvent,
+  EnquiryRecord,
+  EnquiryStatus,
+  ProductCategory,
+  SiteConfig,
+  VerificationItem,
+  VerificationStatus,
+} from "@/lib/types";
 
 interface AdminState {
   siteConfig: SiteConfig;
@@ -18,7 +27,8 @@ interface AdminState {
 export default function AdminCmsPage() {
   const { refreshSiteConfig } = useApp();
   const [data, setData] = useState<AdminState | null>(null);
-  const [tab, setTab] = useState<"settings" | "categories" | "articles" | "enquiries" | "audit">("settings");
+  const [verifications, setVerifications] = useState<VerificationItem[]>([]);
+  const [tab, setTab] = useState<"settings" | "categories" | "articles" | "enquiries" | "verifications" | "audit">("settings");
   const [notice, setNotice] = useState<string | null>(null);
 
   // Forms
@@ -35,18 +45,41 @@ export default function AdminCmsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: AdminState | null) => {
-        if (!active || !json) return;
-        setData(json);
-        setBrandForm(json.siteConfig);
+    Promise.all([
+      fetch("/api/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/phase2", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([adminJson, p2Json]: [AdminState | null, { verifications?: VerificationItem[] } | null]) => {
+        if (!active) return;
+        if (adminJson) {
+          setData(adminJson);
+          setBrandForm(adminJson.siteConfig);
+        }
+        if (p2Json?.verifications) setVerifications(p2Json.verifications);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
+
+  const decideVerification = async (id: string, status: VerificationStatus) => {
+    const res = await fetch("/api/phase2", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "DECIDE_VERIFICATION",
+        payload: { id, status, reason: `Admin decision: ${status}` },
+      }),
+    });
+    if (res.ok) {
+      const updated = await res.json();
+      setVerifications(updated.verifications ?? []);
+      const adminRes = await fetch("/api/admin", { cache: "no-store" });
+      if (adminRes.ok) setData(await adminRes.json());
+      flash(`Verification updated to ${status} + audit logged.`);
+    }
+  };
 
   const flash = (msg: string) => {
     setNotice(msg);
@@ -155,6 +188,7 @@ export default function AdminCmsPage() {
             { id: "categories", label: "Categories", icon: Layers },
             { id: "articles", label: "Articles", icon: Newspaper },
             { id: "enquiries", label: "Enquiries", icon: ClipboardList },
+            { id: "verifications", label: "Verifications", icon: BadgeCheck },
             { id: "audit", label: "Audit Log", icon: ShieldAlert },
           ].map((item) => (
             <button
@@ -301,6 +335,32 @@ export default function AdminCmsPage() {
                       </select>
                     </div>
                     <p className="mt-2 text-xs text-ink/90">{enq.message}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === "verifications" && (
+              <div className="space-y-3">
+                {verifications.map((ver) => (
+                  <div key={ver.id} className="rounded-2xl border border-border p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-ink">
+                          {ver.fullName} <span className="text-xs font-normal text-ink-muted">({ver.entityType})</span>
+                        </p>
+                        <p className="text-xs text-ink-muted">{ver.phoneOrEmail} • {ver.region}</p>
+                        {ver.decisionReason && (
+                          <p className="mt-1 text-xs text-ink-muted">Reason: {ver.decisionReason}</p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-canvas px-3 py-1 text-xs font-semibold">{ver.status}</span>
+                        <button type="button" onClick={() => decideVerification(ver.id, "APPROVED")} className="min-h-[34px] rounded-full bg-status-healthy px-3 text-xs font-semibold text-white">Approve</button>
+                        <button type="button" onClick={() => decideVerification(ver.id, "CHANGES_REQUESTED")} className="min-h-[34px] rounded-full bg-status-warn px-3 text-xs font-semibold text-white">Request Changes</button>
+                        <button type="button" onClick={() => decideVerification(ver.id, "REJECTED")} className="min-h-[34px] rounded-full bg-status-alert px-3 text-xs font-semibold text-white">Reject</button>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>

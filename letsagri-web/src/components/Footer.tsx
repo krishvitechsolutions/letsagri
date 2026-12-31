@@ -28,6 +28,8 @@ export function Footer() {
           <p className="font-semibold text-white">Platform</p>
           <div className="flex flex-col gap-1.5 text-white/75">
             <Link href="/dashboard" className="hover:text-brand-lime">Farmer Dashboard</Link>
+            <Link href="/onboarding" className="hover:text-brand-lime">Register / Onboarding</Link>
+            <Link href="/portal/profile" className="hover:text-brand-lime">My Farms & Verification</Link>
             <Link href="/marketplace" className="hover:text-brand-lime">Marketplace Enquiries</Link>
             <Link href="/knowledge" className="hover:text-brand-lime">Knowledge & FAQs</Link>
             <Link href="/admin" className="hover:text-brand-lime">Admin CMS Console</Link>

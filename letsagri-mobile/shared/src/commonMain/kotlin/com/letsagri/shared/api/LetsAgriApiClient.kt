@@ -2,8 +2,11 @@ package com.letsagri.shared.api
 
 import com.letsagri.shared.model.Article
 import com.letsagri.shared.model.CreateEnquiryRequest
+import com.letsagri.shared.model.FarmDto
+import com.letsagri.shared.model.OtpVerifyRequest
 import com.letsagri.shared.model.PageResponse
 import com.letsagri.shared.model.ProductCategory
+import com.letsagri.shared.model.RegisterAccountRequest
 import com.letsagri.shared.model.SiteConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -47,6 +50,27 @@ class LetsAgriApiClient(
 
     suspend fun submitEnquiry(request: CreateEnquiryRequest) {
         httpClient.post("$baseUrl/public/enquiries") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+    suspend fun registerAccount(request: RegisterAccountRequest) {
+        httpClient.post("$baseUrl/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+    suspend fun verifyOtp(request: OtpVerifyRequest) {
+        httpClient.post("$baseUrl/auth/otp/verify") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
+
+    suspend fun createFarm(request: FarmDto) {
+        httpClient.post("$baseUrl/farms") {
             contentType(ContentType.Application.Json)
             setBody(request)
         }

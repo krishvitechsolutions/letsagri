@@ -90,3 +90,59 @@ export interface MarketplacePreviewItem {
   description: string;
   accentHex: string;
 }
+
+export type AccountType = "FARMER" | "BUSINESS" | "EXPERT";
+export type VerificationStatus = "PENDING" | "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
+
+export interface VerificationItem {
+  id: string;
+  userId: string;
+  fullName: string;
+  phoneOrEmail: string;
+  entityType: AccountType;
+  region: string;
+  status: VerificationStatus;
+  decisionReason?: string;
+  reviewer?: string;
+  createdAt: string;
+}
+
+export interface FarmPlotRecord {
+  id: string;
+  plotName: string;
+  areaAcres: number;
+  cropName: string;
+  cropVariety: string;
+  growthStage: string;
+}
+
+export interface FarmRecord {
+  id: string;
+  farmName: string;
+  totalAreaAcres: number;
+  soilType: string;
+  irrigationType: string;
+  state: string;
+  district: string;
+  plots: FarmPlotRecord[];
+}
+
+export interface Phase2AccountRecord {
+  id: string;
+  fullName: string;
+  phoneOrEmail: string;
+  locale: Locale;
+  accountType: AccountType;
+  state: string;
+  district: string;
+  businessName?: string;
+  requestedCategories?: string[];
+  verifiedBadge: boolean;
+  consents: {
+    termsAccepted: boolean;
+    location: boolean;
+    notifications: boolean;
+    aiTrainingOptIn: boolean;
+  };
+  createdAt: string;
+}
