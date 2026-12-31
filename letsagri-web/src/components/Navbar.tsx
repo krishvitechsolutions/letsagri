@@ -16,6 +16,7 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
   const links = [
     { href: "/", label: copy.home },
     { href: "/dashboard", label: copy.dashboard },
+    { href: "/portal/profile", label: locale === "hi" ? "मेरे खेत" : "My Farms" },
     { href: "/marketplace", label: copy.marketplace },
     { href: "/knowledge", label: copy.knowledge },
     { href: "/admin", label: copy.admin },

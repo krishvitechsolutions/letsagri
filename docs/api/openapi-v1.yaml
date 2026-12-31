@@ -207,18 +207,93 @@ paths:
           description: Audit log list
   /auth/register:
     post:
-      tags: [Future Phases (Contract Preview)]
-      summary: Phase 2 — Register farmer or business account
+      tags: [Identity (Phase 2)]
+      summary: Register farmer, business, or expert account with explicit v3.0 consents and OTP challenge
       responses:
-        '501':
-          description: Scheduled for Phase 2
-  /farmers/me:
+        '201':
+          description: Account registered in PENDING_VERIFICATION status
+  /auth/otp/request:
+    post:
+      tags: [Identity (Phase 2)]
+      summary: Request OTP challenge for REGISTER, LOGIN, or RECOVERY
+      responses:
+        '202':
+          description: OTP challenge queued
+  /auth/otp/verify:
+    post:
+      tags: [Identity (Phase 2)]
+      summary: Verify hashed OTP challenge (max 5 attempts, 10m TTL)
+      responses:
+        '200':
+          description: Contact verified and account activated
+  /consents:
+    post:
+      tags: [Identity (Phase 2)]
+      summary: Record explicit user consent (TERMS, LOCATION, CAMERA, NOTIFICATIONS, AI_TRAINING_OPT_IN)
+      responses:
+        '201':
+          description: Consent record appended
+  /farmers/profile:
+    put:
+      tags: [Farmer Records (Phase 2)]
+      summary: Create or update farmer profile and visibility settings
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Updated farmer profile
+  /farms:
+    post:
+      tags: [Farmer Records (Phase 2)]
+      summary: Create a farm record under a farmer profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Farm created
+  /farms/{farmId}/plots:
+    post:
+      tags: [Farmer Records (Phase 2)]
+      summary: Add a crop plot under a farm
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Plot created
+  /businesses/profile:
+    post:
+      tags: [Business Sellers (Phase 2)]
+      summary: Submit business seller onboarding profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Business profile submitted for verification
+  /businesses/documents/upload-url:
+    post:
+      tags: [Business Sellers (Phase 2)]
+      summary: Request private GCS signed upload target for verification documents
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Signed upload specification returned
+  /admin/verifications:
     get:
-      tags: [Future Phases (Contract Preview)]
-      summary: Phase 2 — Get authenticated farmer profile
+      tags: [Admin]
+      summary: List farmer, business, and expert verification queue
+      security: [{ bearerAuth: [] }]
       responses:
-        '501':
-          description: Scheduled for Phase 2
+        '200':
+          description: Verification records
+  /admin/verifications/{id}/decision:
+    patch:
+      tags: [Admin]
+      summary: Approve, reject, or request changes on a verification record (updates verified_badge + audit log)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Decision recorded
   /dashboard:
     get:
       tags: [Future Phases (Contract Preview)]
