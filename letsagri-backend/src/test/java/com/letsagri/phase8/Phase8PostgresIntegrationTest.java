@@ -65,7 +65,8 @@ class Phase8PostgresIntegrationTest {
         String farmerId = extractField(reg.body(), "id");
         String farmerJwt = jwtTokenService.issueAccessToken(farmerId, List.of("FARMER"), "hi");
 
-        assertEquals(403, get("/api/v1/admin/analytics/summary", farmerJwt).statusCode());
+        var farmerCheck = get("/api/v1/admin/analytics/summary", farmerJwt);
+        assertEquals(403, farmerCheck.statusCode(), farmerCheck.body());
 
         // 3. Farmer submits appeal
         var appeal = postJson("/api/v1/appeals", """
