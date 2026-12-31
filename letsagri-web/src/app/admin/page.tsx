@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { BadgeCheck, CheckCircle2, ClipboardList, Flag, Layers, Newspaper, Settings, ShieldAlert } from "lucide-react";
+import { BadgeCheck, BarChart3, CheckCircle2, ClipboardList, Flag, Layers, Newspaper, Settings, ShieldAlert } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useApp } from "@/components/AppProviders";
@@ -30,7 +30,11 @@ export default function AdminCmsPage() {
   const [data, setData] = useState<AdminState | null>(null);
   const [verifications, setVerifications] = useState<VerificationItem[]>([]);
   const [reports, setReports] = useState<ModerationReportView[]>([]);
-  const [tab, setTab] = useState<"settings" | "categories" | "articles" | "enquiries" | "verifications" | "moderation" | "audit">("settings");
+  const [intel, setIntel] = useState<{
+    languages: { code: string; displayName: string; nativeName: string; status: string; coveragePct: number; fallbackCode: string }[];
+    kpis: Record<string, number>;
+  } | null>(null);
+  const [tab, setTab] = useState<"settings" | "categories" | "articles" | "enquiries" | "verifications" | "moderation" | "analytics" | "audit">("settings");
   const [notice, setNotice] = useState<string | null>(null);
 
   // Forms
@@ -51,8 +55,9 @@ export default function AdminCmsPage() {
       fetch("/api/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/phase2", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/phase4", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/phase8", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([adminJson, p2Json, p4Json]: [AdminState | null, { verifications?: VerificationItem[] } | null, { reports?: ModerationReportView[] } | null]) => {
+      .then(([adminJson, p2Json, p4Json, p8Json]) => {
         if (!active) return;
         if (adminJson) {
           setData(adminJson);
@@ -60,6 +65,7 @@ export default function AdminCmsPage() {
         }
         if (p2Json?.verifications) setVerifications(p2Json.verifications);
         if (p4Json?.reports) setReports(p4Json.reports);
+        if (p8Json) setIntel(p8Json);
       })
       .catch(() => {});
     return () => {
@@ -194,6 +200,7 @@ export default function AdminCmsPage() {
             { id: "enquiries", label: "Enquiries", icon: ClipboardList },
             { id: "verifications", label: "Verifications", icon: BadgeCheck },
             { id: "moderation", label: "Moderation", icon: Flag },
+            { id: "analytics", label: "Analytics & Languages", icon: BarChart3 },
             { id: "audit", label: "Audit Log", icon: ShieldAlert },
           ].map((item) => (
             <button
@@ -430,6 +437,35 @@ export default function AdminCmsPage() {
                     </div>
                   ))
                 )}
+              </div>
+            )}
+
+            {tab === "analytics" && intel && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {Object.entries(intel.kpis).map(([k, v]) => (
+                    <div key={k} className="rounded-2xl border border-border bg-canvas/50 p-4">
+                      <p className="text-[11px] uppercase tracking-wide text-ink-muted">{k.replace(/([A-Z])/g, " $1")}</p>
+                      <p className="mt-1 text-2xl font-bold tabular-nums text-brand-forest">{v}</p>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <h3 className="mb-3 text-sm font-bold text-ink">Regional Language Rollout (Phase 8)</h3>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {intel.languages.map((lang) => (
+                      <div key={lang.code} className="rounded-2xl border border-border p-4 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-ink">{lang.displayName} ({lang.nativeName})</span>
+                          <span className={`rounded-full px-2 py-0.5 font-semibold ${lang.status === "LIVE" ? "bg-brand-sage-soft text-brand-forest" : "bg-canvas text-ink-muted"}`}>
+                            {lang.status}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-ink-muted">Coverage: <strong className="tabular-nums">{lang.coveragePct}%</strong> • Fallback: <code>{lang.fallbackCode}</code></p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
