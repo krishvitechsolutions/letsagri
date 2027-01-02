@@ -1,7 +1,6 @@
 package com.letsagri.mobile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -63,8 +62,9 @@ fun LetsAgriApp(brandName: String = "LetsAgri") {
                     onToggleLocale = { locale = if (locale == AppLocale.EN) AppLocale.HI else AppLocale.EN },
                     onOpenScan = { screen = MobileScreen.SCAN }
                 )
-                MobileScreen.SCAN -> CropScanView(
-                    disclaimer = strings.scanDisclaimer,
+                MobileScreen.SCAN -> CropScanPilotScreen(
+                    locale = locale,
+                    strings = strings,
                     onBack = { screen = MobileScreen.HOME }
                 )
             }
@@ -172,36 +172,6 @@ private fun HomeView(
                 Text(strings.navCommunity, fontSize = 11.sp, color = Color(0xFF566159))
                 Text(strings.navProfile, fontSize = 11.sp, color = Color(0xFF566159))
             }
-        }
-    }
-}
-
-@Composable
-private fun CropScanView(disclaimer: String, onBack: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF101912)).padding(20.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        TextButton(onClick = onBack) { Text("← Back", color = Color.White) }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(300.dp)
-                .border(2.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
-                .padding(16.dp),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.Black.copy(alpha = 0.65f))) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Pilot Viewfinder (CameraX Adapter Pending)", color = LimeAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(disclaimer, color = Color.White, fontSize = 12.sp)
-                }
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Box(
-                modifier = Modifier.size(68.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape).background(LeafGreen)
-            )
         }
     }
 }
