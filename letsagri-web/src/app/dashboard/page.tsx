@@ -56,6 +56,7 @@ export default function FarmerDashboardPage() {
   const [newDue, setNewDue] = useState("2027-01-12");
   const [districtInput, setDistrictInput] = useState("Sehore");
   const [stateInput, setStateInput] = useState("Madhya Pradesh");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -71,15 +72,18 @@ export default function FarmerDashboardPage() {
   }, []);
 
   const refreshWeather = async () => {
+    setErrorMsg(null);
     const res = await fetch(
       `/api/phase3?state=${encodeURIComponent(stateInput)}&district=${encodeURIComponent(districtInput)}`,
       { cache: "no-store" }
     );
     if (res.ok) setData(await res.json());
+    else setErrorMsg("Unable to refresh weather summary right now.");
   };
 
   const addReminder = async (e: FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
     const res = await fetch("/api/phase3", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -88,20 +92,25 @@ export default function FarmerDashboardPage() {
     if (res.ok) {
       setData(await res.json());
       setNewTitle("");
+    } else {
+      setErrorMsg(res.status === 401 ? "Please sign in to save reminders." : "Unable to save reminder right now.");
     }
   };
 
   const setReminderStatus = async (id: string, status: ReminderItem["status"]) => {
+    setErrorMsg(null);
     const res = await fetch("/api/phase3", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "SET_REMINDER_STATUS", payload: { id, status } }),
     });
     if (res.ok) setData(await res.json());
+    else setErrorMsg(res.status === 401 ? "Please sign in to update reminders." : "Unable to update reminder right now.");
   };
 
   const togglePref = async (key: keyof NotificationPrefs) => {
     if (!data) return;
+    setErrorMsg(null);
     const next = { ...data.prefs, [key]: !data.prefs[key] };
     const res = await fetch("/api/phase3", {
       method: "POST",
@@ -109,6 +118,7 @@ export default function FarmerDashboardPage() {
       body: JSON.stringify({ action: "UPDATE_PREFS", payload: next }),
     });
     if (res.ok) setData(await res.json());
+    else setErrorMsg(res.status === 401 ? "Please sign in to update notification preferences." : "Unable to update preferences right now.");
   };
 
   const selected = ZONES.find((z) => z.id === selectedId) ?? ZONES[0];
@@ -126,8 +136,8 @@ export default function FarmerDashboardPage() {
               <h1 className="text-xl font-bold text-ink">
                 {locale === "hi" ? "किसान डैशबोर्ड" : "Farmer Dashboard"}
               </h1>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-                Phase 3 • Farm Intelligence
+              <span className="rounded-full bg-brand-sage-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-forest">
+                Farm Intelligence
               </span>
             </div>
             <p className="text-xs text-ink-muted">
@@ -150,6 +160,12 @@ export default function FarmerDashboardPage() {
             ))}
           </div>
         </div>
+
+        {errorMsg && (
+          <div role="alert" className="mb-4 rounded-2xl border border-status-alert/30 bg-red-50 px-4 py-3 text-sm text-red-900">
+            {errorMsg}
+          </div>
+        )}
 
         {activeTab === "Overview" && (
           <div className="grid gap-5 lg:grid-cols-12">

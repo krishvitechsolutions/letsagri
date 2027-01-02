@@ -5,7 +5,6 @@ import { CheckCircle2, MapPin, Plus, Search, ShieldCheck, Star, X } from "lucide
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useApp } from "@/components/AppProviders";
-import { MARKETPLACE_PREVIEW_ITEMS } from "@/lib/cms-store";
 import { UI_COPY } from "@/lib/i18n";
 import type { MarketplacePreviewItem, ProductCategory } from "@/lib/types";
 
@@ -13,6 +12,8 @@ export default function MarketplacePage() {
   const { locale } = useApp();
   const copy = UI_COPY[locale];
   const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [listings, setListings] = useState<MarketplacePreviewItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [season, setSeason] = useState<string>("all");
@@ -23,6 +24,8 @@ export default function MarketplacePage() {
   const [enquirySent, setEnquirySent] = useState(false);
   const [showPostModal, setShowPostModal] = useState(false);
   const [postNotice, setPostNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [newListing, setNewListing] = useState({
     categorySlug: "grains",
     nameEn: "",
@@ -34,33 +37,89 @@ export default function MarketplacePage() {
     description: "",
   });
 
-  const submitNewListing = async (e: FormEvent) => {
-    e.preventDefault();
-    const res = await fetch("/api/phase5", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "CREATE_LISTING",
-        payload: { ...newListing, priceInr: Number(newListing.priceInr) },
-      }),
-    });
-    if (res.ok) {
-      setShowPostModal(false);
-      setPostNotice("Listing submitted for admin review (hidden from public search until APPROVED).");
-      setNewListing({ ...newListing, nameEn: "", description: "" });
-    }
-  };
+  useEffect(() => {
+    let active = true;
+    fetch("/api/phase5", { cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok) {
+          if (active) setErrorMsg("Unable to load marketplace listings right now. Please try again.");
+          return;
+        }
+        const data = (await r.json()) as MarketplacePreviewItem[];
+        if (active) setListings(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (active) setErrorMsg("Network unavailable. Please reconnect and refresh.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Pull configurable categories from CMS API (no hardcoded categories!)
   useEffect(() => {
+    let active = true;
     fetch(`/api/cms?locale=${locale}`)
-      .then((r) => r.json())
-      .then((data) => setCategories(data.categories ?? []))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setCategories(data.categories ?? []);
+      })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [locale]);
 
+  // Close open modals on Escape
+  useEffect(() => {
+    if (!enquiryItem && !showPostModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setEnquiryItem(null);
+        setShowPostModal(false);
+        setModalError(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [enquiryItem, showPostModal]);
+
+  const submitNewListing = async (e: FormEvent) => {
+    e.preventDefault();
+    setModalError(null);
+    try {
+      const res = await fetch("/api/phase5", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "CREATE_LISTING",
+          payload: { ...newListing, priceInr: Number(newListing.priceInr) },
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        setModalError(
+          res.status === 401
+            ? "Please sign in before publishing a listing."
+            : res.status === 403
+              ? "Verified business approval is required for this category."
+              : err?.message ?? "Unable to submit listing. Please check your details and try again."
+        );
+        return;
+      }
+      setShowPostModal(false);
+      setPostNotice("Listing submitted for review and will appear publicly once approved.");
+      setNewListing({ ...newListing, nameEn: "", description: "" });
+    } catch {
+      setModalError("Network unavailable. Please retry.");
+    }
+  };
+
   const filtered = useMemo(() => {
-    return MARKETPLACE_PREVIEW_ITEMS.filter((item) => {
+    return listings.filter((item) => {
       if (selectedCategory !== "all" && item.categorySlug !== selectedCategory) return false;
       if (season !== "all" && item.season !== season) return false;
       if (search.trim()) {
@@ -74,24 +133,41 @@ export default function MarketplacePage() {
       }
       return true;
     });
-  }, [selectedCategory, search, season]);
+  }, [listings, selectedCategory, search, season]);
 
   const submitDirectEnquiry = async (e: FormEvent) => {
     e.preventDefault();
     if (!enquiryItem) return;
-    const res = await fetch("/api/enquiries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fullName: buyerName,
-        phoneOrEmail: buyerContact,
-        state: enquiryItem.location,
-        enquiryType: "BUYER",
-        message: `Marketplace listing enquiry for ${enquiryItem.nameEn} (${enquiryItem.sellerName}): ${buyerNote}`,
-      }),
-    });
-    if (res.ok) {
+    setModalError(null);
+    try {
+      const res = await fetch("/api/phase5", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SEND_ENQUIRY",
+          payload: {
+            listingId: enquiryItem.id,
+            listingName: enquiryItem.nameEn,
+            sellerName: enquiryItem.sellerName,
+            location: enquiryItem.location,
+            buyerName,
+            buyerContact,
+            message: buyerNote,
+          },
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        setModalError(
+          res.status === 401
+            ? "Please sign in to send a direct seller enquiry."
+            : err?.message ?? "Unable to send enquiry. Please check the fields and try again."
+        );
+        return;
+      }
       setEnquirySent(true);
+    } catch {
+      setModalError("Network unavailable. Please retry.");
     }
   };
 
@@ -99,15 +175,15 @@ export default function MarketplacePage() {
     <div className="min-h-screen bg-canvas">
       <Navbar />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {/* Top marketplace bar inspired by docs/market.jpg */}
         <div className="mb-4 rounded-3xl border border-brand-sage/40 bg-brand-sage-soft px-5 py-3 text-xs font-medium text-brand-deep sm:text-sm">
           {copy.marketplaceBanner}
         </div>
 
         <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative flex-1 max-w-xl">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
             <input
+              aria-label={locale === "hi" ? "उत्पाद या स्थान खोजें" : "Search produce, seeds, or location"}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={locale === "hi" ? "फ़सल, उत्पाद या शहर खोजें..." : "Search produce, seeds, or location..."}
@@ -117,18 +193,27 @@ export default function MarketplacePage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-brand-sage-soft px-4 text-sm font-medium text-brand-deep">
-              <MapPin className="h-4 w-4 text-brand-forest" />
+              <MapPin className="h-4 w-4 text-brand-forest" aria-hidden="true" />
               <span>India-wide • INR (₹)</span>
             </div>
             <button
               type="button"
-              onClick={() => setShowPostModal(true)}
+              onClick={() => {
+                setModalError(null);
+                setShowPostModal(true);
+              }}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-brand-forest px-5 text-xs font-semibold text-white hover:brightness-110"
             >
-              <Plus className="h-4 w-4" /> Post Listing
+              <Plus className="h-4 w-4" aria-hidden="true" /> Post Listing
             </button>
           </div>
         </div>
+
+        {errorMsg && (
+          <div role="alert" className="mb-4 rounded-2xl border border-status-alert/30 bg-red-50 px-4 py-3 text-xs font-medium text-red-900">
+            {errorMsg}
+          </div>
+        )}
 
         {postNotice && (
           <div className="mb-4 rounded-2xl border border-status-healthy/30 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-950">
@@ -185,82 +270,93 @@ export default function MarketplacePage() {
               ))}
             </div>
             <p className="rounded-2xl bg-canvas p-3 text-[11px] text-ink-muted">
-              No online payment or delivery promises. Categories marked approved require seller verification in Phase 5.
+              No online payment or delivery promises. Regulated seed and input categories require verified business approval.
             </p>
           </aside>
 
           {/* Product grid */}
           <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 lg:col-span-9">
-            {filtered.map((item) => (
-              <article
-                key={item.id}
-                className="flex flex-col overflow-hidden rounded-[20px] border border-border bg-surface p-4 transition hover:shadow-md"
-              >
-                <div
-                  className="mb-4 flex h-36 items-center justify-center rounded-2xl text-center"
-                  style={{ backgroundColor: item.accentHex }}
+            {loading ? (
+              [1, 2, 3].map((i) => (
+                <div key={i} className="h-72 animate-pulse rounded-[20px] bg-border/50" />
+              ))
+            ) : filtered.length === 0 ? (
+              <div className="col-span-full rounded-3xl border border-border bg-surface p-10 text-center text-sm text-ink-muted">
+                No listings match your current search or filters. Try clearing filters or checking another category.
+              </div>
+            ) : (
+              filtered.map((item) => (
+                <article
+                  key={item.id}
+                  className="flex flex-col overflow-hidden rounded-[20px] border border-border bg-surface p-4 transition hover:shadow-md"
                 >
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-brand-deep/70">
-                      {item.season}
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-brand-deep">
-                      {locale === "hi" ? item.nameHi : item.nameEn}
-                    </p>
-                    <p className="text-xs text-brand-deep/80">{item.variety}</p>
+                  <div
+                    className="mb-4 flex h-36 items-center justify-center rounded-2xl text-center"
+                    style={{ backgroundColor: item.accentHex }}
+                  >
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-brand-deep/70">
+                        {item.season}
+                      </p>
+                      <p className="mt-1 text-lg font-bold text-brand-deep">
+                        {locale === "hi" ? item.nameHi : item.nameEn}
+                      </p>
+                      <p className="text-xs text-brand-deep/80">{item.variety}</p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold text-ink">
-                    {locale === "hi" ? item.nameHi : item.nameEn}
-                  </h3>
-                  <span className="tabular-nums whitespace-nowrap text-base font-bold text-brand-forest">
-                    ₹{item.priceInr.toLocaleString("en-IN")}
-                    <span className="text-xs font-normal text-ink-muted">/{item.unit}</span>
-                  </span>
-                </div>
-
-                <p className="mt-1 text-xs text-ink-muted">{item.description}</p>
-
-                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                    {item.rating} ({item.ratingsCount})
-                  </span>
-                  {item.sellerType === "VERIFIED_BUSINESS" && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-brand-sage-soft px-2 py-0.5 font-semibold text-brand-forest">
-                      <ShieldCheck className="h-3 w-3" /> Verified
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-semibold text-ink">
+                      {locale === "hi" ? item.nameHi : item.nameEn}
+                    </h3>
+                    <span className="tabular-nums whitespace-nowrap text-base font-bold text-brand-forest">
+                      ₹{item.priceInr.toLocaleString("en-IN")}
+                      <span className="text-xs font-normal text-ink-muted">/{item.unit}</span>
                     </span>
-                  )}
-                </div>
+                  </div>
 
-                <p className="mt-2 text-xs text-ink-muted">
-                  {item.sellerName} • {item.location}
-                </p>
+                  <p className="mt-1 text-xs text-ink-muted">{item.description}</p>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEnquiryItem(item);
-                    setEnquirySent(false);
-                    setBuyerNote("");
-                  }}
-                  className="mt-auto pt-3 w-full"
-                >
-                  <span className="inline-flex min-h-[42px] w-full items-center justify-center rounded-full bg-brand-forest px-4 text-xs font-semibold text-white transition hover:brightness-110">
-                    {copy.sendEnquiry}
-                  </span>
-                </button>
-              </article>
-            ))}
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
+                      {item.rating} ({item.ratingsCount})
+                    </span>
+                    {item.sellerType === "VERIFIED_BUSINESS" && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-brand-sage-soft px-2 py-0.5 font-semibold text-brand-forest">
+                        <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Verified
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="mt-2 text-xs text-ink-muted">
+                    {item.sellerName} • {item.location}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEnquiryItem(item);
+                      setEnquirySent(false);
+                      setModalError(null);
+                      setBuyerNote("");
+                    }}
+                    className="mt-auto pt-3 w-full"
+                  >
+                    <span className="inline-flex min-h-[42px] w-full items-center justify-center rounded-full bg-brand-forest px-4 text-xs font-semibold text-white transition hover:brightness-110">
+                      {copy.sendEnquiry}
+                    </span>
+                  </button>
+                </article>
+              ))
+            )}
           </section>
         </div>
       </main>
 
       {/* Direct Enquiry Modal */}
       {enquiryItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+        <div role="dialog" aria-modal="true" aria-label="Direct Seller Enquiry" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl bg-surface p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-ink">Direct Seller Enquiry</h2>
@@ -272,9 +368,9 @@ export default function MarketplacePage() {
             {enquirySent ? (
               <div className="space-y-3 py-4 text-center">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-status-healthy" />
-                <p className="font-semibold">Enquiry Logged</p>
+                <p className="font-semibold">Enquiry Sent</p>
                 <p className="text-xs text-ink-muted">
-                  Saved to the Admin CMS enquiry inbox. At launch, buyers and sellers coordinate terms directly.
+                  Your enquiry has been recorded. At launch, buyers and sellers coordinate terms directly.
                 </p>
                 <button
                   type="button"
@@ -290,8 +386,14 @@ export default function MarketplacePage() {
                   <strong>{enquiryItem.nameEn}</strong> — {enquiryItem.sellerName} (₹
                   {enquiryItem.priceInr.toLocaleString("en-IN")}/{enquiryItem.unit})
                 </p>
+                {modalError && (
+                  <p role="alert" className="rounded-xl border border-status-alert/30 bg-red-50 px-3 py-2 text-xs text-red-900">
+                    {modalError}
+                  </p>
+                )}
                 <input
                   required
+                  aria-label="Your Name"
                   placeholder="Your Name"
                   value={buyerName}
                   onChange={(e) => setBuyerName(e.target.value)}
@@ -299,6 +401,7 @@ export default function MarketplacePage() {
                 />
                 <input
                   required
+                  aria-label="Phone or Email"
                   placeholder="Phone or Email"
                   value={buyerContact}
                   onChange={(e) => setBuyerContact(e.target.value)}
@@ -306,7 +409,8 @@ export default function MarketplacePage() {
                 />
                 <textarea
                   required
-                  minLength={10}
+                  aria-label="Enquiry message"
+                  minLength={5}
                   rows={3}
                   placeholder="Quantity needed, preferred pickup date, or question..."
                   value={buyerNote}
@@ -326,7 +430,7 @@ export default function MarketplacePage() {
       )}
 
       {showPostModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+        <div role="dialog" aria-modal="true" aria-label="Publish Marketplace Listing" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl bg-surface p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-ink">Publish Marketplace Listing</h2>
@@ -336,26 +440,31 @@ export default function MarketplacePage() {
             </div>
             <form onSubmit={submitNewListing} className="space-y-3 text-sm">
               <p className="rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-900">
-                New listings enter <strong>PENDING_REVIEW</strong>. Restricted categories (seeds/inputs) require verified business approval on the server.
+                New listings enter review before appearing publicly. Restricted categories (seeds/inputs) require verified business approval.
               </p>
-              <select value={newListing.categorySlug} onChange={(e) => setNewListing({ ...newListing, categorySlug: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3">
+              {modalError && (
+                <p role="alert" className="rounded-xl border border-status-alert/30 bg-red-50 px-3 py-2 text-xs text-red-900">
+                  {modalError}
+                </p>
+              )}
+              <select aria-label="Category" value={newListing.categorySlug} onChange={(e) => setNewListing({ ...newListing, categorySlug: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3">
                 {categories.map((c) => <option key={c.slug} value={c.slug}>{c.nameEn}</option>)}
               </select>
-              <input required minLength={3} placeholder="Crop / Product Title" value={newListing.nameEn} onChange={(e) => setNewListing({ ...newListing, nameEn: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3" />
+              <input required minLength={3} aria-label="Crop or Product Title" placeholder="Crop / Product Title" value={newListing.nameEn} onChange={(e) => setNewListing({ ...newListing, nameEn: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3" />
               <div className="grid grid-cols-2 gap-2">
-                <input required placeholder="Seller / Farm Name" value={newListing.sellerName} onChange={(e) => setNewListing({ ...newListing, sellerName: e.target.value })} className="min-h-[42px] rounded-xl border border-border px-3" />
-                <input required placeholder="District, State" value={newListing.location} onChange={(e) => setNewListing({ ...newListing, location: e.target.value })} className="min-h-[42px] rounded-xl border border-border px-3" />
+                <input required aria-label="Seller or Farm Name" placeholder="Seller / Farm Name" value={newListing.sellerName} onChange={(e) => setNewListing({ ...newListing, sellerName: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3" />
+                <input required aria-label="District and State" placeholder="District, State" value={newListing.location} onChange={(e) => setNewListing({ ...newListing, location: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3" />
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <input required type="number" min="1" placeholder="Price ₹" value={newListing.priceInr} onChange={(e) => setNewListing({ ...newListing, priceInr: e.target.value })} className="min-h-[42px] rounded-xl border border-border px-3" />
-                <input required placeholder="Unit" value={newListing.unit} onChange={(e) => setNewListing({ ...newListing, unit: e.target.value })} className="min-h-[42px] rounded-xl border border-border px-3" />
-                <select value={newListing.season} onChange={(e) => setNewListing({ ...newListing, season: e.target.value as "Rabi" | "Kharif" | "Seasonal" })} className="min-h-[42px] rounded-xl border border-border px-2">
+                <input required type="number" min="1" aria-label="Price in INR" placeholder="Price ₹" value={newListing.priceInr} onChange={(e) => setNewListing({ ...newListing, priceInr: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3" />
+                <input required aria-label="Unit" placeholder="Unit" value={newListing.unit} onChange={(e) => setNewListing({ ...newListing, unit: e.target.value })} className="min-h-[42px] w-full rounded-xl border border-border px-3" />
+                <select aria-label="Season" value={newListing.season} onChange={(e) => setNewListing({ ...newListing, season: e.target.value as "Rabi" | "Kharif" | "Seasonal" })} className="min-h-[42px] w-full rounded-xl border border-border px-2">
                   <option value="Rabi">Rabi</option>
                   <option value="Kharif">Kharif</option>
                   <option value="Seasonal">Seasonal</option>
                 </select>
               </div>
-              <textarea required minLength={10} rows={3} placeholder="Quality, grade, availability details..." value={newListing.description} onChange={(e) => setNewListing({ ...newListing, description: e.target.value })} className="w-full rounded-xl border border-border p-3" />
+              <textarea required minLength={10} rows={3} aria-label="Listing description" placeholder="Quality, grade, availability details..." value={newListing.description} onChange={(e) => setNewListing({ ...newListing, description: e.target.value })} className="w-full rounded-xl border border-border p-3" />
               <button type="submit" className="min-h-[44px] w-full rounded-full bg-brand-forest font-semibold text-white">Submit for Review</button>
             </form>
           </div>

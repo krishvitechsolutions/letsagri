@@ -71,6 +71,17 @@ const CreateListingSchema = z.object({
   quantity: z.number().positive().optional(),
 });
 
+const SendEnquirySchema = z.object({
+  listingId: z.string().min(1),
+  listingName: z.string().trim().min(1).max(160).optional(),
+  sellerName: z.string().trim().max(160).optional(),
+  location: z.string().trim().max(120).optional(),
+  buyerName: z.string().trim().min(2).max(120),
+  buyerContact: z.string().trim().min(5).max(160),
+  quantityRequested: z.number().positive().optional(),
+  message: z.string().trim().min(5).max(1000),
+});
+
 export async function GET(req: NextRequest) {
   const correlationId = extractCorrelationId(req);
   const bearerToken = extractBearerToken(req);
@@ -174,6 +185,53 @@ export async function POST(req: NextRequest) {
       { created, listings: list },
       { status: 201, source: "preview-fallback", correlationId }
     );
+  }
+
+  if (body.action === "SEND_ENQUIRY") {
+    const parsed = SendEnquirySchema.safeParse(body.payload);
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+    const remote = await fetchBackendJson("/marketplace/enquiries", {
+      method: "POST",
+      body: JSON.stringify({
+        listingId: parsed.data.listingId,
+        buyerName: parsed.data.buyerName,
+        buyerContact: parsed.data.buyerContact,
+        quantityRequested: parsed.data.quantityRequested,
+        message: parsed.data.message,
+      }),
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, {
+        status: 201,
+        source: "spring-boot",
+        correlationId,
+        isPrivate: true,
+      });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const record = {
+      id: `menq-${crypto.randomUUID().slice(0, 8)}`,
+      fullName: parsed.data.buyerName,
+      phoneOrEmail: parsed.data.buyerContact,
+      state: parsed.data.location,
+      enquiryType: "BUYER" as const,
+      message: `Marketplace listing enquiry for ${parsed.data.listingName ?? parsed.data.listingId}${parsed.data.sellerName ? ` (${parsed.data.sellerName})` : ""}: ${parsed.data.message}`,
+      status: "NEW" as const,
+      createdAt: new Date().toISOString(),
+    };
+    cms.enquiries.unshift(record);
+    return backendJsonResponse(record, {
+      status: 201,
+      source: "preview-fallback",
+      correlationId,
+      isPrivate: true,
+    });
   }
 
   if (body.action === "SET_STATUS") {

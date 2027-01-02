@@ -42,6 +42,7 @@ export default function AdvisoryPage() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -58,6 +59,7 @@ export default function AdvisoryPage() {
 
   const ask = async (e: FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
     const res = await fetch("/api/phase7", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -69,16 +71,20 @@ export default function AdvisoryPage() {
       setBody("");
       setNotice("Question submitted to verified experts. Responses include sources and limitations.");
       setTimeout(() => setNotice(null), 3500);
+    } else {
+      setErrorMsg(res.status === 401 ? "Please sign in to submit an advisory question." : "Unable to submit your question right now.");
     }
   };
 
   const registerSession = async (id: string) => {
+    setErrorMsg(null);
     const res = await fetch("/api/phase7", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "REGISTER_TRAINING", payload: { id } }),
     });
     if (res.ok) setData(await res.json());
+    else setErrorMsg(res.status === 401 ? "Please sign in to register for this session." : "Unable to register right now.");
   };
 
   return (
@@ -95,9 +101,15 @@ export default function AdvisoryPage() {
             </p>
           </div>
           <span className="rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
-            Phase 7 • Evidence-Backed Guidance
+            Evidence-Backed Guidance
           </span>
         </div>
+
+        {errorMsg && (
+          <div role="alert" className="mb-5 rounded-2xl border border-status-alert/30 bg-red-50 px-4 py-3 text-sm text-red-900">
+            {errorMsg}
+          </div>
+        )}
 
         {notice && (
           <div className="mb-5 flex items-center gap-2 rounded-2xl border border-status-healthy/30 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">

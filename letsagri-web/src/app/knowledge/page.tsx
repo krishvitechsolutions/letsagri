@@ -56,6 +56,12 @@ export default function KnowledgePage() {
               <div key={i} className="h-44 animate-pulse rounded-3xl bg-border/50" />
             ))}
           </div>
+        ) : articles.length === 0 ? (
+          <div className="rounded-3xl border border-border bg-surface p-8 text-center text-sm text-ink-muted">
+            {locale === "hi"
+              ? "इस भाषा के लिए अभी कोई प्रकाशित लेख उपलब्ध नहीं है।"
+              : "No published articles are available for this language yet."}
+          </div>
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
             {articles.map((article) => (
