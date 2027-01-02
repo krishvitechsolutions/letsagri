@@ -23,14 +23,41 @@ export default function OnboardingPage() {
   const [notificationsConsent, setNotificationsConsent] = useState(true);
   const [aiTrainingOptIn, setAiTrainingOptIn] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const [otpMode, setOtpMode] = useState<"live" | "preview">("preview");
+  const [otpBusy, setOtpBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registeredId, setRegisteredId] = useState<string | null>(null);
+
+  const requestOtp = async (destination: string) => {
+    setOtpBusy(true);
+    try {
+      const otpRes = await fetch("/api/auth/otp/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ destination }),
+      });
+      if (otpRes.ok) {
+        setOtpMode("live");
+      } else if (otpRes.status === 503) {
+        setOtpMode("preview");
+      } else {
+        setError(isHi ? "ओटीपी भेजने में समस्या आई। कृपया पुनः प्रयास करें।" : "Unable to send OTP right now. Please try again.");
+        return false;
+      }
+      return true;
+    } catch {
+      setOtpMode("preview");
+      return true;
+    } finally {
+      setOtpBusy(false);
+    }
+  };
 
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!termsAccepted) {
-      setError("Please accept the platform terms and privacy notice.");
+      setError(isHi ? "कृपया नियम और गोपनीयता सूचना स्वीकार करें।" : "Please accept the platform terms and privacy notice.");
       return;
     }
     const res = await fetch("/api/phase2", {
@@ -55,20 +82,38 @@ export default function OnboardingPage() {
     });
     const json = await res.json();
     if (!res.ok) {
-      setError("Please verify all required fields.");
+      setError(isHi ? "कृपया सभी आवश्यक फ़ील्ड जांचें।" : "Please verify all required fields.");
       return;
     }
-    setRegisteredId(json.account.id);
+    setRegisteredId(json.account?.id ?? null);
+    await requestOtp(phoneOrEmail);
     setStep("OTP");
   };
 
-  const handleOtp = (e: FormEvent) => {
+  const handleOtp = async (e: FormEvent) => {
     e.preventDefault();
-    if (otpCode.trim().length < 4) {
-      setError("Enter the 6-digit demo OTP (e.g. 123456).");
+    const cleaned = otpCode.trim();
+    if (cleaned.length < 4) {
+      setError(isHi ? "कृपया अपना ओटीपी कोड दर्ज करें।" : "Please enter your verification code.");
       return;
     }
     setError(null);
+    if (otpMode === "live") {
+      setOtpBusy(true);
+      try {
+        const res = await fetch("/api/auth/otp/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ destination: phoneOrEmail, code: cleaned }),
+        });
+        if (!res.ok) {
+          setError(isHi ? "ओटीपी मान्य नहीं है। कृपया दोबारा जांचें।" : "Invalid or expired verification code. Please try again.");
+          return;
+        }
+      } finally {
+        setOtpBusy(false);
+      }
+    }
     setStep("DONE");
   };
 
@@ -165,6 +210,17 @@ export default function OnboardingPage() {
                   <input type="checkbox" checked={aiTrainingOptIn} onChange={(e) => setAiTrainingOptIn(e.target.checked)} className="mt-0.5 accent-brand-forest" />
                   <span>Separate optional opt-in: allow anonymized crop photos to improve AI models (default OFF).</span>
                 </label>
+                <p className="pt-1 text-[11px] text-ink-muted">
+                  You can request data access, correction, or account deletion anytime from your{" "}
+                  <Link href="/portal/profile" className="font-semibold text-brand-forest underline">
+                    Profile & Privacy settings
+                  </Link>{" "}
+                  or{" "}
+                  <Link href="/contact" className="font-semibold text-brand-forest underline">
+                    Contact Support
+                  </Link>
+                  .
+                </p>
               </div>
 
               <button type="submit" className="min-h-[48px] w-full rounded-full bg-brand-forest font-semibold text-white">
@@ -175,20 +231,35 @@ export default function OnboardingPage() {
 
           {step === "OTP" && (
             <form onSubmit={handleOtp} className="space-y-4 text-center">
-              <h2 className="text-xl font-bold text-ink">Verify Your Contact</h2>
+              <h2 className="text-xl font-bold text-ink">{isHi ? "अपना संपर्क सत्यापित करें" : "Verify Your Contact"}</h2>
               <p className="text-xs text-ink-muted">
-                Preview mode: enter any 6-digit code (e.g. <code>123456</code>). In staging/prod, Spring Boot verifies hashed OTPs with max 5 attempts.
+                {otpMode === "live"
+                  ? isHi
+                    ? `${phoneOrEmail} पर भेजा गया ओटीपी दर्ज करें।`
+                    : `Enter the verification code sent to ${phoneOrEmail}.`
+                  : isHi
+                    ? `प्रीव्यू मोड सक्रिय: कोई भी 6 अंकों का कोड दर्ज करें (जैसे 123456)।`
+                    : `Preview mode: enter any 6-digit code (e.g. 123456). Live OTP runs automatically once the backend is connected.`}
               </p>
               <input
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
                 placeholder="123456"
                 maxLength={6}
+                inputMode="numeric"
                 className="mx-auto block min-h-[48px] w-48 rounded-xl border border-border text-center text-lg font-bold tracking-widest tabular-nums"
               />
-              <button type="submit" className="min-h-[48px] w-full rounded-full bg-brand-forest font-semibold text-white">
-                Confirm OTP
+              <button type="submit" disabled={otpBusy} className="min-h-[48px] w-full rounded-full bg-brand-forest font-semibold text-white disabled:opacity-60">
+                {otpBusy ? (isHi ? "सत्यापन हो रहा है..." : "Verifying...") : isHi ? "ओटीपी की पुष्टि करें" : "Confirm OTP"}
               </button>
+              <div className="flex flex-wrap items-center justify-center gap-4 pt-1 text-xs">
+                <button type="button" onClick={() => requestOtp(phoneOrEmail)} disabled={otpBusy} className="font-semibold text-brand-forest underline">
+                  {isHi ? "ओटीपी पुनः भेजें" : "Resend OTP"}
+                </button>
+                <button type="button" onClick={() => { setStep("FORM"); setError(null); }} className="text-ink-muted underline">
+                  {isHi ? "फ़ोन या ईमेल बदलें" : "Change phone or email"}
+                </button>
+              </div>
             </form>
           )}
 

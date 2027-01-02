@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { Flag, Lock, MessageCircle, Send, ThumbsUp, Users } from "lucide-react";
+import { Flag, Lock, MessageCircle, Plus, Search, Send, ThumbsUp, Users, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useApp } from "@/components/AppProviders";
@@ -19,6 +19,17 @@ export default function CommunitiesPage() {
   const isLoggedIn = session.authenticated;
   const [data, setData] = useState<Phase4Snapshot | null>(null);
   const [selectedId, setSelectedId] = useState("comm-1");
+  const [groupSearch, setGroupSearch] = useState("");
+  const [langFilter, setLangFilter] = useState<"all" | "en" | "hi">("all");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newGroup, setNewGroup] = useState({
+    name: "",
+    cropOrTopic: "Wheat",
+    region: "",
+    language: "en" as "en" | "hi",
+    visibility: "PUBLIC" as "PUBLIC" | "PRIVATE",
+    description: "",
+  });
   const [newPost, setNewPost] = useState("");
   const [commentMap, setCommentMap] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -120,6 +131,39 @@ export default function CommunitiesPage() {
     }
   };
 
+  const createCommunity = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    const res = await fetch("/api/phase4", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "CREATE_COMMUNITY", payload: newGroup }),
+    });
+    if (res.ok) {
+      const updated: Phase4Snapshot = await res.json();
+      setData(updated);
+      if (updated.communities[0]) setSelectedId(updated.communities[0].id);
+      setShowCreateModal(false);
+      setNewGroup({ name: "", cropOrTopic: "Wheat", region: "", language: "en", visibility: "PUBLIC", description: "" });
+      flash(isHi ? "नया किसान समूह बन गया।" : "Community group created successfully.");
+    } else {
+      showError(res.status, "Unable to create community right now.");
+    }
+  };
+
+  const filteredCommunities = (data?.communities ?? []).filter((c) => {
+    if (langFilter !== "all" && c.language !== langFilter) return false;
+    if (groupSearch.trim()) {
+      const q = groupSearch.toLowerCase();
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.cropOrTopic.toLowerCase().includes(q) ||
+        c.region.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
   const selected = data?.communities.find((c) => c.id === selectedId);
   const visiblePosts = (data?.posts ?? []).filter((p) => p.communityId === selectedId && p.status === "ACTIVE");
 
@@ -138,9 +182,19 @@ export default function CommunitiesPage() {
                 : "Peer discussions moderated for trust & safety. Posts are not verified agronomic advice unless expert-reviewed."}
             </p>
           </div>
-          <span className="rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
-            {isHi ? "मॉडरेटेड किसान समूह" : "Moderated Farmer Groups"}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
+              {isHi ? "मॉडरेटेड किसान समूह" : "Moderated Farmer Groups"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-brand-forest px-4 text-xs font-semibold text-white hover:brightness-110"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {isHi ? "नया समूह बनाएं" : "Create Group"}
+            </button>
+          </div>
         </div>
 
         {errorMsg && (
@@ -160,7 +214,32 @@ export default function CommunitiesPage() {
         ) : (
           <div className="grid gap-6 lg:grid-cols-12">
             <aside className="space-y-3 lg:col-span-4">
-              {data.communities.map((comm) => (
+              <div className="space-y-2 rounded-3xl border border-border bg-surface p-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+                  <input
+                    value={groupSearch}
+                    onChange={(e) => setGroupSearch(e.target.value)}
+                    placeholder={isHi ? "फ़सल, राज्य या समूह खोजें..." : "Search crop, state, or group..."}
+                    className="min-h-[38px] w-full rounded-full border border-border bg-canvas pl-9 pr-3 text-xs outline-none focus:border-brand-forest"
+                  />
+                </div>
+                <div className="flex gap-1.5">
+                  {(["all", "en", "hi"] as const).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setLangFilter(code)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                        langFilter === code ? "bg-brand-forest text-white" : "bg-canvas text-ink-muted"
+                      }`}
+                    >
+                      {code === "all" ? (isHi ? "सभी" : "All") : code === "hi" ? "हिन्दी" : "English"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {filteredCommunities.map((comm) => (
                 <button
                   key={comm.id}
                   type="button"
@@ -318,6 +397,95 @@ export default function CommunitiesPage() {
           </div>
         )}
       </main>
+      {showCreateModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-group-title"
+        >
+          <div className="relative w-full max-w-md rounded-3xl bg-surface p-6 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(false)}
+              aria-label="Close"
+              className="absolute right-4 top-4 rounded-full p-2 text-ink-muted hover:bg-canvas"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <h2 id="create-group-title" className="text-lg font-bold text-ink">
+              {isHi ? "नया किसान समूह बनाएं" : "Create Farmer Community"}
+            </h2>
+            {!isLoggedIn ? (
+              <div className="mt-4 space-y-3 rounded-2xl bg-canvas p-4 text-center text-sm">
+                <p className="text-ink-muted">
+                  {isHi ? "नया समूह बनाने के लिए कृपया लॉगिन करें।" : "Please sign in to create a moderated farmer group."}
+                </p>
+                <Link href="/login?next=/communities" className="inline-flex min-h-[40px] items-center rounded-full bg-brand-forest px-5 text-xs font-semibold text-white">
+                  {isHi ? "लॉगिन करें" : "Sign In"}
+                </Link>
+              </div>
+            ) : (
+              <form onSubmit={createCommunity} className="mt-4 space-y-3 text-sm">
+                <input
+                  required
+                  minLength={3}
+                  placeholder={isHi ? "समूह का नाम" : "Group name"}
+                  value={newGroup.name}
+                  onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })}
+                  className="min-h-[42px] w-full rounded-xl border border-border px-3"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    required
+                    placeholder={isHi ? "फ़सल / विषय" : "Crop or topic"}
+                    value={newGroup.cropOrTopic}
+                    onChange={(e) => setNewGroup({ ...newGroup, cropOrTopic: e.target.value })}
+                    className="min-h-[42px] w-full rounded-xl border border-border px-3"
+                  />
+                  <input
+                    required
+                    placeholder={isHi ? "क्षेत्र / राज्य" : "State or region"}
+                    value={newGroup.region}
+                    onChange={(e) => setNewGroup({ ...newGroup, region: e.target.value })}
+                    className="min-h-[42px] w-full rounded-xl border border-border px-3"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newGroup.language}
+                    onChange={(e) => setNewGroup({ ...newGroup, language: e.target.value as "en" | "hi" })}
+                    className="min-h-[42px] w-full rounded-xl border border-border px-2"
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                  </select>
+                  <select
+                    value={newGroup.visibility}
+                    onChange={(e) => setNewGroup({ ...newGroup, visibility: e.target.value as "PUBLIC" | "PRIVATE" })}
+                    className="min-h-[42px] w-full rounded-xl border border-border px-2"
+                  >
+                    <option value="PUBLIC">{isHi ? "सार्वजनिक" : "Public"}</option>
+                    <option value="PRIVATE">{isHi ? "निजी (स्वीकृति)" : "Private"}</option>
+                  </select>
+                </div>
+                <textarea
+                  required
+                  minLength={10}
+                  rows={3}
+                  placeholder={isHi ? "समूह का उद्देश्य लिखें..." : "Short description and purpose..."}
+                  value={newGroup.description}
+                  onChange={(e) => setNewGroup({ ...newGroup, description: e.target.value })}
+                  className="w-full rounded-xl border border-border p-3"
+                />
+                <button type="submit" className="min-h-[44px] w-full rounded-full bg-brand-forest font-semibold text-white">
+                  {isHi ? "समूह प्रकाशित करें" : "Create Group"}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
       <Footer />
     </div>
   );

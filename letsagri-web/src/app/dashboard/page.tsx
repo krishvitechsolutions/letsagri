@@ -57,13 +57,38 @@ export default function FarmerDashboardPage() {
   const [districtInput, setDistrictInput] = useState("Sehore");
   const [stateInput, setStateInput] = useState("Madhya Pradesh");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [liveSummary, setLiveSummary] = useState({
+    farms: 0,
+    plots: 0,
+    communities: 0,
+    listings: 0,
+    questions: 0,
+  });
 
   useEffect(() => {
     let active = true;
-    fetch("/api/phase3", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json: Phase3Snapshot | null) => {
-        if (active && json) setData(json);
+    Promise.all([
+      fetch("/api/phase3", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/phase2", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/phase4", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/phase5", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/phase7", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([p3, p2, p4, p5, p7]) => {
+        if (!active) return;
+        if (p3) setData(p3 as Phase3Snapshot);
+        const farmsList = Array.isArray(p2?.farms) ? p2.farms : [];
+        const plotsCount = farmsList.reduce(
+          (acc: number, f: { plots?: unknown[] }) => acc + (Array.isArray(f.plots) ? f.plots.length : 0),
+          0
+        );
+        setLiveSummary({
+          farms: farmsList.length,
+          plots: plotsCount,
+          communities: Array.isArray(p4?.communities) ? p4.communities.length : 0,
+          listings: Array.isArray(p5) ? p5.length : 0,
+          questions: Array.isArray(p7?.questions) ? p7.questions.length : 0,
+        });
       })
       .catch(() => {});
     return () => {
@@ -168,6 +193,29 @@ export default function FarmerDashboardPage() {
         )}
 
         {activeTab === "Overview" && (
+          <>
+          <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Link href="/portal/profile" className="rounded-3xl border border-border bg-surface p-4 transition hover:border-brand-forest">
+              <p className="text-xs text-ink-muted">{locale === "hi" ? "खेत व प्लॉट" : "My Farms & Plots"}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{liveSummary.farms} / {liveSummary.plots}</p>
+              <p className="mt-1 text-[11px] font-semibold text-brand-forest">{locale === "hi" ? "रिकॉर्ड देखें →" : "Manage records →"}</p>
+            </Link>
+            <Link href="/communities" className="rounded-3xl border border-border bg-surface p-4 transition hover:border-brand-forest">
+              <p className="text-xs text-ink-muted">{locale === "hi" ? "किसान समुदाय" : "Farmer Groups"}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{liveSummary.communities}</p>
+              <p className="mt-1 text-[11px] font-semibold text-brand-forest">{locale === "hi" ? "समूह खोलें →" : "View updates →"}</p>
+            </Link>
+            <Link href="/marketplace" className="rounded-3xl border border-border bg-surface p-4 transition hover:border-brand-forest">
+              <p className="text-xs text-ink-muted">{locale === "hi" ? "स्वीकृत लिस्टिंग" : "Market Listings"}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{liveSummary.listings}</p>
+              <p className="mt-1 text-[11px] font-semibold text-brand-forest">{locale === "hi" ? "मार्केटप्लेस →" : "Browse market →"}</p>
+            </Link>
+            <Link href="/advisory" className="rounded-3xl border border-border bg-surface p-4 transition hover:border-brand-forest">
+              <p className="text-xs text-ink-muted">{locale === "hi" ? "विशेषज्ञ प्रश्न" : "Advisory Cases"}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{liveSummary.questions}</p>
+              <p className="mt-1 text-[11px] font-semibold text-brand-forest">{locale === "hi" ? "सलाह देखें →" : "Open advisory →"}</p>
+            </Link>
+          </div>
           <div className="grid gap-5 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-3">
               {ZONES.map((z) => (
@@ -261,6 +309,7 @@ export default function FarmerDashboardPage() {
               </div>
             </div>
           </div>
+          </>
         )}
 
         {activeTab === "Calendar" && data && (

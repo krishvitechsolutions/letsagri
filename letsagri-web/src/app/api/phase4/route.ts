@@ -12,6 +12,16 @@ import {
 } from "@/lib/backend-client";
 import { getPhase4State, logModerationAudit } from "@/lib/phase4-store";
 
+const CreateCommunitySchema = z.object({
+  name: z.string().trim().min(3).max(100),
+  description: z.string().trim().min(10).max(400),
+  cropOrTopic: z.string().trim().min(2).max(60),
+  region: z.string().trim().min(2).max(80),
+  language: z.enum(["en", "hi"]).default("en"),
+  visibility: z.enum(["PUBLIC", "PRIVATE"]).default("PUBLIC"),
+  rules: z.string().trim().max(300).default("Be respectful. No spam or unverified chemical dosages."),
+});
+
 const CreatePostSchema = z.object({
   communityId: z.string().min(1),
   authorName: z.string().trim().min(2).max(80).default("Farmer Member"),
@@ -69,6 +79,39 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const s = getPhase4State();
   const now = new Date().toISOString();
+
+  if (body.action === "CREATE_COMMUNITY") {
+    const parsed = CreateCommunitySchema.safeParse(body.payload);
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+    const remote = await fetchBackendJson("/communities", {
+      method: "POST",
+      body: JSON.stringify(parsed.data),
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, { status: 201, source: "spring-boot", correlationId });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const created = {
+      id: `comm-${crypto.randomUUID().slice(0, 8)}`,
+      name: parsed.data.name,
+      description: parsed.data.description,
+      cropOrTopic: parsed.data.cropOrTopic,
+      region: parsed.data.region,
+      language: parsed.data.language,
+      visibility: parsed.data.visibility,
+      rules: parsed.data.rules,
+      memberCount: 1,
+      joined: true,
+    };
+    s.communities.unshift(created);
+    return backendJsonResponse(s, { status: 201, source: "preview-fallback", correlationId });
+  }
 
   if (body.action === "TOGGLE_JOIN") {
     const id = String(body.payload?.id ?? "");

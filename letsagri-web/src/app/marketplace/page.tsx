@@ -43,9 +43,13 @@ function MarketplaceContent() {
   const [selectedState, setSelectedState] = useState<string>("all");
   const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const [season, setSeason] = useState<string>("all");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("featured");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [myEnquiries, setMyEnquiries] = useState<{ id: string; listingName: string; sellerName: string; qty: string; message: string; sentAt: string }[]>([]);
+  const [showEnquiriesDrawer, setShowEnquiriesDrawer] = useState(false);
 
   const [enquiryItem, setEnquiryItem] = useState<MarketplacePreviewItem | null>(null);
   const [buyerName, setBuyerName] = useState("");
@@ -138,11 +142,15 @@ function MarketplaceContent() {
   }, [listings]);
 
   const filtered = useMemo(() => {
+    const minP = minPrice.trim() ? Number(minPrice) : null;
+    const maxP = maxPrice.trim() ? Number(maxPrice) : null;
     const list = listings.filter((item) => {
       if (selectedCategory !== "all" && item.categorySlug !== selectedCategory) return false;
       if (season !== "all" && item.season !== season) return false;
       if (selectedState !== "all" && extractState(item.location) !== selectedState) return false;
       if (verifiedOnly && item.sellerType !== "VERIFIED_BUSINESS") return false;
+      if (minP !== null && Number.isFinite(minP) && item.priceInr < minP) return false;
+      if (maxP !== null && Number.isFinite(maxP) && item.priceInr > maxP) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
         return (
@@ -159,12 +167,14 @@ function MarketplaceContent() {
     if (sortBy === "price_desc") return [...list].sort((a, b) => b.priceInr - a.priceInr);
     if (sortBy === "rating_desc") return [...list].sort((a, b) => b.rating - a.rating);
     return list;
-  }, [listings, selectedCategory, selectedState, season, verifiedOnly, search, sortBy]);
+  }, [listings, selectedCategory, selectedState, season, minPrice, maxPrice, verifiedOnly, search, sortBy]);
 
   const clearAllFilters = () => {
     setSelectedCategory("all");
     setSelectedState("all");
     setSeason("all");
+    setMinPrice("");
+    setMaxPrice("");
     setVerifiedOnly(false);
     setSortBy("featured");
     setSearch("");
@@ -173,6 +183,8 @@ function MarketplaceContent() {
   const hasActiveFilters =
     selectedCategory !== "all" ||
     selectedState !== "all" ||
+    minPrice.trim() !== "" ||
+    maxPrice.trim() !== "" ||
     season !== "all" ||
     verifiedOnly ||
     Boolean(search.trim());
@@ -260,6 +272,17 @@ function MarketplaceContent() {
         );
         return;
       }
+      setMyEnquiries((prev) => [
+        {
+          id: `${enquiryItem.id}-${Date.now()}`,
+          listingName: isHi ? enquiryItem.nameHi : enquiryItem.nameEn,
+          sellerName: enquiryItem.sellerName,
+          qty: buyerQty.trim() || "—",
+          message: buyerNote.trim(),
+          sentAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        },
+        ...prev,
+      ]);
       setEnquirySent(true);
     } catch {
       setModalError(isHi ? "नेटवर्क उपलब्ध नहीं है।" : "Network unavailable. Please retry.");
@@ -353,6 +376,34 @@ function MarketplaceContent() {
         ))}
       </div>
 
+      <div className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          {isHi ? "मूल्य सीमा (₹)" : "Price Range (₹)"}
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="number"
+            min="0"
+            inputMode="numeric"
+            aria-label={isHi ? "न्यूनतम मूल्य" : "Minimum price"}
+            placeholder={isHi ? "न्यूनतम" : "Min"}
+            value={minPrice}
+            onChange={(e) => setMinPrice(e.target.value)}
+            className="min-h-[38px] w-full rounded-xl border border-border bg-canvas px-2.5 text-xs tabular-nums"
+          />
+          <input
+            type="number"
+            min="0"
+            inputMode="numeric"
+            aria-label={isHi ? "अधिकतम मूल्य" : "Maximum price"}
+            placeholder={isHi ? "अधिकतम" : "Max"}
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(e.target.value)}
+            className="min-h-[38px] w-full rounded-xl border border-border bg-canvas px-2.5 text-xs tabular-nums"
+          />
+        </div>
+      </div>
+
       <label className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl border border-border bg-canvas px-3 py-2.5 text-xs font-medium">
         <span>{isHi ? "केवल सत्यापित विक्रेता" : "Verified Sellers Only"}</span>
         <input
@@ -416,6 +467,18 @@ function MarketplaceContent() {
             </div>
             <button
               type="button"
+              onClick={() => setShowEnquiriesDrawer((v) => !v)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border bg-surface px-4 text-xs font-semibold text-ink hover:border-brand-forest"
+            >
+              <span>{isHi ? "मेरी पूछताछ" : "My Enquiries"}</span>
+              {myEnquiries.length > 0 && (
+                <span className="rounded-full bg-brand-sage-soft px-2 py-0.5 text-[11px] font-bold tabular-nums text-brand-forest">
+                  {myEnquiries.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setModalError(null);
                 setShowPostModal(true);
@@ -430,6 +493,39 @@ function MarketplaceContent() {
         {mobileFiltersOpen && (
           <div className="mb-5 rounded-3xl border border-border bg-surface p-5 lg:hidden">
             {filterPanel}
+          </div>
+        )}
+
+        {showEnquiriesDrawer && (
+          <div className="mb-5 rounded-3xl border border-border bg-surface p-5">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-ink">
+                {isHi ? "मेरी भेजी गई पूछताछ (इस सत्र में)" : "My Sent Enquiries (This Session)"}
+              </h2>
+              <button type="button" onClick={() => setShowEnquiriesDrawer(false)} className="rounded-full p-1 text-ink-muted hover:bg-canvas" aria-label="Close enquiries">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {myEnquiries.length === 0 ? (
+              <p className="text-xs text-ink-muted">
+                {isHi
+                  ? "अभी तक कोई पूछताछ नहीं भेजी गई है। किसी भी लिस्टिंग पर 'पूछताछ भेजें' दबाएं।"
+                  : "No enquiries sent in this session yet. Click 'Send Enquiry' on any listing to contact the seller directly."}
+              </p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {myEnquiries.map((eq) => (
+                  <div key={eq.id} className="rounded-2xl border border-border bg-canvas/60 p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-ink">{eq.listingName}</strong>
+                      <span className="text-[11px] text-ink-muted">{eq.sentAt}</span>
+                    </div>
+                    <p className="mt-0.5 text-ink-muted">{eq.sellerName} • Qty: {eq.qty}</p>
+                    <p className="mt-1 line-clamp-2 text-ink">{eq.message}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

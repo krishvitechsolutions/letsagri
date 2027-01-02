@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import type { Locale, SiteConfig } from "@/lib/types";
 import { AgriChatWidget } from "./AgriChatWidget";
+import { OfflineBanner } from "./OfflineBanner";
 
 export interface ClientSession {
   authenticated: boolean;
@@ -149,6 +150,7 @@ export function AppProviders({
     <AppContext.Provider
       value={{ locale, setLocale, siteConfig, refreshSiteConfig, session, refreshSession, signOut }}
     >
+      <OfflineBanner />
       {children}
       <AgriChatWidget />
     </AppContext.Provider>
