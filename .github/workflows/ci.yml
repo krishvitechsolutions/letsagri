@@ -49,3 +49,18 @@ jobs:
           python-version: "3.13"
       - run: python -m py_compile letsagri-ai/app/policy.py
       - run: python letsagri-ai/tests/test_policy.py
+
+  terraform:
+    name: Terraform Validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: letsagri-infra/terraform
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - run: terraform fmt -check
+      - run: terraform init -backend=false
+      - run: terraform validate
