@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { BadgeCheck, BarChart3, CheckCircle2, ClipboardList, Flag, Layers, Newspaper, Settings, ShieldAlert } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -36,6 +37,8 @@ export default function AdminCmsPage() {
   } | null>(null);
   const [tab, setTab] = useState<"settings" | "categories" | "articles" | "enquiries" | "verifications" | "moderation" | "analytics" | "audit">("settings");
   const [notice, setNotice] = useState<string | null>(null);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Forms
   const [brandForm, setBrandForm] = useState<Partial<SiteConfig>>({});
@@ -52,7 +55,13 @@ export default function AdminCmsPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch("/api/admin", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/admin", { cache: "no-store" }).then(async (r) => {
+        if (r.status === 401 || r.status === 403) {
+          if (active) setAuthRequired(true);
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      }),
       fetch("/api/phase2", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/phase4", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/phase8", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
@@ -72,6 +81,21 @@ export default function AdminCmsPage() {
       active = false;
     };
   }, []);
+
+  const updateLanguageStatus = async (code: string, status: "PLANNED" | "REVIEW" | "LIVE") => {
+    setErrorMsg(null);
+    const res = await fetch("/api/phase8", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "SET_LANG_STATUS", payload: { code, status } }),
+    });
+    if (res.ok) {
+      setIntel(await res.json());
+      flash(`Language "${code}" set to ${status}.`);
+    } else {
+      setErrorMsg(res.status === 401 || res.status === 403 ? "Staff sign-in required to update language status." : "Unable to update language status.");
+    }
+  };
 
   const decideVerification = async (id: string, status: VerificationStatus) => {
     const res = await fetch("/api/phase2", {
@@ -191,6 +215,11 @@ export default function AdminCmsPage() {
             <CheckCircle2 className="h-4 w-4 text-status-healthy" /> {notice}
           </div>
         )}
+        {errorMsg && (
+          <div role="alert" className="mb-5 rounded-2xl border border-status-alert/30 bg-red-50 px-4 py-3 text-sm font-medium text-red-900">
+            {errorMsg}
+          </div>
+        )}
 
         <div className="mb-6 flex flex-wrap gap-2">
           {[
@@ -219,7 +248,21 @@ export default function AdminCmsPage() {
           ))}
         </div>
 
-        {!data ? (
+        {authRequired ? (
+          <div className="rounded-3xl border border-border bg-surface p-10 text-center">
+            <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-status-warn" aria-hidden="true" />
+            <h2 className="text-xl font-bold text-ink">Staff sign-in required</h2>
+            <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">
+              Admin CMS and moderation controls require a verified staff account (ROLE_ADMIN).
+            </p>
+            <Link
+              href="/login"
+              className="mt-5 inline-flex min-h-[44px] items-center rounded-full bg-brand-forest px-6 text-sm font-semibold text-white"
+            >
+              Go to Staff Sign In
+            </Link>
+          </div>
+        ) : !data ? (
           <div className="h-64 animate-pulse rounded-3xl bg-border/50" />
         ) : (
           <div className="rounded-3xl border border-border bg-surface p-6">
@@ -451,15 +494,22 @@ export default function AdminCmsPage() {
                   ))}
                 </div>
                 <div>
-                  <h3 className="mb-3 text-sm font-bold text-ink">Regional Language Rollout (Phase 8)</h3>
+                  <h3 className="mb-3 text-sm font-bold text-ink">Regional Language Rollout</h3>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {intel.languages.map((lang) => (
                       <div key={lang.code} className="rounded-2xl border border-border p-4 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-ink">{lang.displayName} ({lang.nativeName})</span>
-                          <span className={`rounded-full px-2 py-0.5 font-semibold ${lang.status === "LIVE" ? "bg-brand-sage-soft text-brand-forest" : "bg-canvas text-ink-muted"}`}>
-                            {lang.status}
-                          </span>
+                          <select
+                            aria-label={`Status for ${lang.displayName}`}
+                            value={lang.status}
+                            onChange={(e) => updateLanguageStatus(lang.code, e.target.value as "PLANNED" | "REVIEW" | "LIVE")}
+                            className="rounded-full border border-border bg-canvas px-2 py-0.5 text-[11px] font-semibold"
+                          >
+                            <option value="PLANNED">PLANNED</option>
+                            <option value="REVIEW">REVIEW</option>
+                            <option value="LIVE">LIVE</option>
+                          </select>
                         </div>
                         <p className="mt-1 text-ink-muted">Coverage: <strong className="tabular-nums">{lang.coveragePct}%</strong> • Fallback: <code>{lang.fallbackCode}</code></p>
                       </div>

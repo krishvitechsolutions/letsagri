@@ -26,6 +26,7 @@ export default function PortalProfilePage() {
   const [plotArea, setPlotArea] = useState("1.5");
   const [cropName, setCropName] = useState("Wheat");
   const [growthStage, setGrowthStage] = useState("Sowing");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +45,7 @@ export default function PortalProfilePage() {
 
   const addFarm = async (e: FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
     const res = await fetch("/api/phase2", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -64,12 +66,15 @@ export default function PortalProfilePage() {
       setData(updated);
       setFarmName("");
       if (updated.farms[0]) setPlotFarmId(updated.farms[0].id);
+    } else {
+      setErrorMsg(res.status === 401 ? "Please sign in to save a farm record." : "Unable to save farm right now.");
     }
   };
 
   const addPlot = async (e: FormEvent) => {
     e.preventDefault();
     if (!plotFarmId) return;
+    setErrorMsg(null);
     const res = await fetch("/api/phase2", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -87,6 +92,8 @@ export default function PortalProfilePage() {
     if (res.ok) {
       setData(await res.json());
       setPlotName("");
+    } else {
+      setErrorMsg(res.status === 401 ? "Please sign in to add a crop plot." : "Unable to add plot right now.");
     }
   };
 
@@ -100,13 +107,19 @@ export default function PortalProfilePage() {
               My Farms & Verification Portal
             </h1>
             <p className="text-sm text-ink-muted">
-              Manage private farm/plot/crop records and track verification status (no-store, noindex).
+              Manage farm, plot, and crop records and track verification status (private to your account).
             </p>
           </div>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
-            Phase 2 Preview
+          <span className="rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
+            Private Farm Portal
           </span>
         </div>
+
+        {errorMsg && (
+          <div role="alert" className="mb-4 rounded-2xl border border-status-alert/30 bg-red-50 px-4 py-3 text-sm text-red-900">
+            {errorMsg}
+          </div>
+        )}
 
         {!data ? (
           <div className="h-56 animate-pulse rounded-3xl bg-border/50" />

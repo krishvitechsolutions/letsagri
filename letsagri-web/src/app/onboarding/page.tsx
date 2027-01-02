@@ -77,7 +77,7 @@ export default function OnboardingPage() {
       <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <div className="mb-6">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
-            <UserPlus className="h-3.5 w-3.5" /> Phase 2 Onboarding • Explicit Consents
+            <UserPlus className="h-3.5 w-3.5" /> Onboarding • Explicit Consents
           </span>
           <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-bold text-ink">
             Join {siteConfig.brandName}
@@ -194,14 +194,14 @@ export default function OnboardingPage() {
               <CheckCircle2 className="mx-auto h-12 w-12 text-status-healthy" />
               <h2 className="text-xl font-bold text-ink">Account Registered (Pending Verification)</h2>
               <p className="text-xs text-ink-muted">
-                Account ID: <code>{registeredId}</code>. Your profile is now in the <strong>Admin Verification Queue</strong> — no verified badge appears until an admin approves it.
+                Account ID: <code>{registeredId}</code>. Your profile has been submitted for review — a verified badge is shown only after approval.
               </p>
               <div className="flex flex-wrap justify-center gap-3 pt-2">
                 <Link href="/portal/profile" className="inline-flex min-h-[44px] items-center rounded-full bg-brand-forest px-6 text-sm font-semibold text-white">
                   Open Farm & Profile Portal
                 </Link>
-                <Link href="/admin" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-6 text-sm font-semibold text-ink">
-                  Review in Admin Queue
+                <Link href="/" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-6 text-sm font-semibold text-ink">
+                  Back to Home
                 </Link>
               </div>
             </div>

@@ -17,6 +17,7 @@ export default function CommunitiesPage() {
   const [newPost, setNewPost] = useState("");
   const [commentMap, setCommentMap] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -36,17 +37,24 @@ export default function CommunitiesPage() {
     setTimeout(() => setNotice(null), 3000);
   };
 
+  const showError = (status: number, fallback: string) => {
+    setErrorMsg(status === 401 ? "Please sign in first to perform this action." : status === 403 ? "You do not have permission for this group action." : fallback);
+  };
+
   const toggleJoin = async (id: string) => {
+    setErrorMsg(null);
     const res = await fetch("/api/phase4", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "TOGGLE_JOIN", payload: { id } }),
     });
     if (res.ok) setData(await res.json());
+    else showError(res.status, "Unable to update membership right now.");
   };
 
   const publishPost = async (e: FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
     const res = await fetch("/api/phase4", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -56,21 +64,26 @@ export default function CommunitiesPage() {
       setData(await res.json());
       setNewPost("");
       flash("Post published as peer discussion (not verified agronomic advice).");
+    } else {
+      showError(res.status, "Unable to publish post. Please check your text and try again.");
     }
   };
 
   const likePost = async (postId: string) => {
+    setErrorMsg(null);
     const res = await fetch("/api/phase4", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "LIKE_POST", payload: { postId } }),
     });
     if (res.ok) setData(await res.json());
+    else showError(res.status, "Unable to record reaction right now.");
   };
 
   const addComment = async (postId: string) => {
     const text = (commentMap[postId] ?? "").trim();
     if (text.length < 2) return;
+    setErrorMsg(null);
     const res = await fetch("/api/phase4", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -79,10 +92,13 @@ export default function CommunitiesPage() {
     if (res.ok) {
       setData(await res.json());
       setCommentMap({ ...commentMap, [postId]: "" });
+    } else {
+      showError(res.status, "Unable to post comment right now.");
     }
   };
 
   const reportPost = async (postId: string) => {
+    setErrorMsg(null);
     const res = await fetch("/api/phase4", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -93,7 +109,9 @@ export default function CommunitiesPage() {
     });
     if (res.ok) {
       setData(await res.json());
-      flash("Reported to Admin Moderation Queue.");
+      flash("Reported to the moderation team for review.");
+    } else {
+      showError(res.status, "Unable to submit report right now.");
     }
   };
 
@@ -114,9 +132,15 @@ export default function CommunitiesPage() {
             </p>
           </div>
           <span className="rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
-            Phase 4 • Moderated Groups
+            Moderated Farmer Groups
           </span>
         </div>
+
+        {errorMsg && (
+          <div role="alert" className="mb-4 rounded-2xl border border-status-alert/30 bg-red-50 px-4 py-3 text-sm text-red-900">
+            {errorMsg}
+          </div>
+        )}
 
         {notice && (
           <div className="mb-4 rounded-2xl border border-brand-forest/30 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
@@ -179,8 +203,8 @@ export default function CommunitiesPage() {
 
               {selected?.visibility === "PRIVATE" ? (
                 <div className="rounded-3xl border border-border bg-surface p-10 text-center text-sm text-ink-muted">
-                  <Lock className="mx-auto mb-2 h-8 w-8 text-status-warn" />
-                  Server-side access control blocks non-members from viewing private group posts (`403 Forbidden`).
+                  <Lock className="mx-auto mb-2 h-8 w-8 text-status-warn" aria-hidden="true" />
+                  Members-only group — join approval is required before viewing posts.
                 </div>
               ) : (
                 <>
@@ -200,7 +224,11 @@ export default function CommunitiesPage() {
                   </form>
 
                   <div className="space-y-4">
-                    {visiblePosts.map((post) => (
+                    {visiblePosts.length === 0 ? (
+                      <div className="rounded-3xl border border-border bg-surface p-8 text-center text-sm text-ink-muted">
+                        No posts in this group yet. Share the first observation or question above.
+                      </div>
+                    ) : visiblePosts.map((post) => (
                       <article key={post.id} className="rounded-3xl border border-border bg-surface p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-ink">{post.authorName}</span>

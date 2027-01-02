@@ -32,7 +32,7 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await page.goto("/communities");
     await expect(page.getByRole("heading", { name: /Farmer Communities/i })).toBeVisible();
     await page.getByRole("button", { name: /Sehore Cotton FPO Circle/i }).click();
-    await expect(page.getByText(/403 Forbidden/i)).toBeVisible();
+    await expect(page.getByText(/Members-only group/i)).toBeVisible();
   });
 
   test("AI crop scan enforces unsupported crop gate and dosage ban", async ({ page }) => {
