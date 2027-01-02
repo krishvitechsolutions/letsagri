@@ -38,6 +38,14 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
       data: { action: "REPORT_LISTING", payload: { listingId: "m-1", reason: "SCAM" } },
     });
     expect(unauthReport.status()).toBe(401);
+
+    // Product detail permalink works and missing IDs return 404
+    await page.goto("/marketplace/m-1");
+    await expect(page.getByRole("heading", { name: /Sharbati Wheat/i })).toBeVisible();
+    await expect(page.getByText(/Related Listings/i)).toBeVisible();
+    await expect(page.getByText(/Safety reminder/i)).toBeVisible();
+    const missingRes = await page.goto("/marketplace/does-not-exist");
+    expect(missingRes?.status()).toBe(404);
   });
 
   test("communities renders public groups and protects private group posts", async ({ page, request }) => {
