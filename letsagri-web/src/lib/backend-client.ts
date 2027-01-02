@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { computeShouldFallback, isSameOriginRequest } from "./security-utils";
 
 export type BackendResult<T> =
   | { ok: true; status: number; data: T }
@@ -67,30 +68,15 @@ export function extractCorrelationId(req: NextRequest): string {
  * Rejects cross-site browser requests with HTTP 403 while allowing same-origin and non-browser clients.
  */
 export function verifySameOrigin(req: NextRequest): NextResponse | null {
-  const fetchSite = req.headers.get("sec-fetch-site");
-  if (fetchSite === "cross-site") {
+  const verdict = isSameOriginRequest({
+    secFetchSite: req.headers.get("sec-fetch-site"),
+    origin: req.headers.get("origin"),
+    host: req.headers.get("host"),
+    forwardedHost: req.headers.get("x-forwarded-host"),
+  });
+  if (!verdict.allowed) {
     return NextResponse.json(
-      { code: "CSRF_ORIGIN_MISMATCH", message: "Cross-site state-changing request rejected." },
-      { status: 403, headers: { "Cache-Control": "no-store" } }
-    );
-  }
-  const origin = req.headers.get("origin");
-  if (!origin) return null;
-  try {
-    const originHost = new URL(origin).host.toLowerCase();
-    const requestHost = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "")
-      .split(",")[0]
-      .trim()
-      .toLowerCase();
-    if (requestHost && originHost !== requestHost) {
-      return NextResponse.json(
-        { code: "CSRF_ORIGIN_MISMATCH", message: "Request origin does not match host." },
-        { status: 403, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-  } catch {
-    return NextResponse.json(
-      { code: "CSRF_ORIGIN_MISMATCH", message: "Invalid Origin header." },
+      { code: "CSRF_ORIGIN_MISMATCH", message: verdict.reason ?? "Cross-origin request rejected." },
       { status: 403, headers: { "Cache-Control": "no-store" } }
     );
   }
@@ -105,12 +91,10 @@ export function verifySameOrigin(req: NextRequest): NextResponse | null {
 export function shouldFallbackToPreview(
   reason: "unconfigured" | "unreachable" | "http_error"
 ): boolean {
-  if (reason === "unconfigured") return true;
-  if (reason === "http_error") return false;
-  const flag = process.env.LETSAGRI_ALLOW_PREVIEW_FALLBACK;
-  if (flag === "false") return false;
-  if (flag === "true") return true;
-  return process.env.NODE_ENV !== "production";
+  return computeShouldFallback(reason, {
+    allowFallback: process.env.LETSAGRI_ALLOW_PREVIEW_FALLBACK,
+    nodeEnv: process.env.NODE_ENV,
+  });
 }
 
 /**

@@ -14,7 +14,8 @@ interface Phase4Snapshot {
 }
 
 export default function CommunitiesPage() {
-  const { session } = useApp();
+  const { locale, session } = useApp();
+  const isHi = locale === "hi";
   const isLoggedIn = session.authenticated;
   const [data, setData] = useState<Phase4Snapshot | null>(null);
   const [selectedId, setSelectedId] = useState("comm-1");
@@ -129,14 +130,16 @@ export default function CommunitiesPage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-ink">
-              Farmer Communities
+              {isHi ? "किसान समुदाय" : "Farmer Communities"}
             </h1>
             <p className="text-sm text-ink-muted">
-              Peer discussions moderated for trust & safety. Posts are not verified agronomic advice unless expert-reviewed.
+              {isHi
+                ? "सुरक्षा व भरोसे के लिए मॉडरेटेड चर्चा समूह। पोस्ट विशेषज्ञ समीक्षा के बिना प्रमाणित सलाह नहीं हैं।"
+                : "Peer discussions moderated for trust & safety. Posts are not verified agronomic advice unless expert-reviewed."}
             </p>
           </div>
           <span className="rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
-            Moderated Farmer Groups
+            {isHi ? "मॉडरेटेड किसान समूह" : "Moderated Farmer Groups"}
           </span>
         </div>
 
@@ -202,7 +205,7 @@ export default function CommunitiesPage() {
                           href="/login?next=/communities"
                           className="inline-flex min-h-[40px] items-center rounded-full bg-brand-forest px-5 text-xs font-semibold text-white"
                         >
-                          Sign in to Join
+                          {isHi ? "जुड़ने के लिए लॉगिन करें" : "Sign in to Join"}
                         </Link>
                       )
                     ) : (
@@ -217,7 +220,9 @@ export default function CommunitiesPage() {
               {selected?.visibility === "PRIVATE" ? (
                 <div className="rounded-3xl border border-border bg-surface p-10 text-center text-sm text-ink-muted">
                   <Lock className="mx-auto mb-2 h-8 w-8 text-status-warn" aria-hidden="true" />
-                  Members-only group — join approval is required before viewing posts.
+                  {isHi
+                    ? "केवल सदस्यों के लिए — पोस्ट देखने हेतु समूह में शामिल होने की अनुमति आवश्यक है।"
+                    : "Members-only group — join approval is required before viewing posts."}
                 </div>
               ) : (
                 <>
@@ -239,13 +244,15 @@ export default function CommunitiesPage() {
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5">
                       <p className="text-sm text-ink-muted">
-                        Sign in to join groups, publish updates, reply, react, or report unsafe advice.
+                        {isHi
+                          ? "समूह में जुड़ने, पोस्ट करने, उत्तर देने या रिपोर्ट करने के लिए लॉगिन करें।"
+                          : "Sign in to join groups, publish updates, reply, react, or report unsafe advice."}
                       </p>
                       <Link
                         href="/login?next=/communities"
                         className="inline-flex min-h-[40px] shrink-0 items-center rounded-full bg-brand-forest px-5 text-xs font-semibold text-white"
                       >
-                        Sign In to Post
+                        {isHi ? "पोस्ट करने के लिए लॉगिन करें" : "Sign In to Post"}
                       </Link>
                     </div>
                   )}
