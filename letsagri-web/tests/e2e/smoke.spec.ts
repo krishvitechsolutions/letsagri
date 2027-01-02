@@ -54,7 +54,11 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await expect(page.getByText(/Members-only group/i)).toBeVisible();
   });
 
-  test("AI crop scan enforces unsupported crop gate and dosage ban", async ({ page }) => {
+  test("AI crop scan enforces unsupported crop gate and dosage ban", async ({ page, context }) => {
+    // Attach preview session cookie so authenticated scan policy evaluation can run
+    await context.addCookies([
+      { name: "letsagri_access_token", value: "e2e-preview-session", domain: "127.0.0.1", path: "/" },
+    ]);
     await page.goto("/crop-scan");
     await page.locator("select").first().selectOption("Sugarcane");
     await page.getByRole("button", { name: /Run Safety-Gated Preliminary Check/i }).click();
