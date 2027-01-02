@@ -44,3 +44,15 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+.glass-dark {
+  background: rgba(15, 38, 23, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.ambient-grid {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(215, 242, 90, 0.16), transparent 45%),
+    radial-gradient(circle at 80% 30%, rgba(76, 154, 42, 0.18), transparent 42%);
+}

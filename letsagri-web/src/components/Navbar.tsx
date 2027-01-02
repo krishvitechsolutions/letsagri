@@ -27,12 +27,11 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
     { href: "/knowledge", label: copy.knowledge },
   ];
 
-  // Private account links shown strictly after login
+  // Private account links shown strictly after login (AI Crop Scan Pilot is mobile-app only)
   const privateLinks = session.authenticated
     ? [
         { href: "/dashboard", label: copy.dashboard },
         { href: "/portal/profile", label: locale === "hi" ? "मेरे खेत" : "My Farms" },
-        { href: "/crop-scan", label: locale === "hi" ? "स्कैन" : "Scan" },
       ]
     : [];
 
