@@ -133,8 +133,8 @@ function LoginFormContent() {
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
           {isHi
-            ? "सुरक्षित सत्र कुकी (HttpOnly) के माध्यम से प्रमाणित पहुंच।"
-            : "Authenticated access backed by Spring Boot JWTs stored in HttpOnly cookies."}
+            ? "अपने खेत, रिमाइंडर और सहेजी गई पूछताछ देखने के लिए सुरक्षित लॉगिन करें।"
+            : "Sign in securely to access your farms, crop reminders, and enquiries."}
         </p>
       </div>
 
@@ -314,6 +314,10 @@ function LoginFormContent() {
             {isHi ? "नए उपयोगकर्ता हैं?" : "New to LetsAgri?"}{" "}
             <Link href="/onboarding" className="font-semibold text-brand-forest underline">
               {isHi ? "पंजीकरण करें" : "Create an account"}
+            </Link>{" "}
+            •{" "}
+            <Link href="/contact" className="font-semibold text-brand-forest underline">
+              {isHi ? "मदद चाहिए?" : "Need help signing in?"}
             </Link>
           </p>
         </>

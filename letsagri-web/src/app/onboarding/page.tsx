@@ -99,19 +99,26 @@ export default function OnboardingPage() {
 
           {step === "FORM" && (
             <form onSubmit={handleRegister} className="space-y-4 text-sm">
-              <div className="grid grid-cols-3 gap-2">
-                {(["FARMER", "BUSINESS", "EXPERT"] as const).map((type) => (
+              <div className="grid gap-2 sm:grid-cols-3">
+                {(
+                  [
+                    { id: "FARMER", label: isHi ? "किसान / FPO" : "Farmer / FPO", hint: isHi ? "फ़सल ट्रैक व उपज लिस्टिंग" : "Track crops & list produce" },
+                    { id: "BUSINESS", label: isHi ? "कृषि व्यवसाय" : "Agri Business", hint: isHi ? "बीज व जैविक इनपुट" : "List seeds & organic inputs" },
+                    { id: "EXPERT", label: isHi ? "कृषि विशेषज्ञ" : "Agronomy Expert", hint: isHi ? "प्रमाणित सलाह दें" : "Share credential-backed advice" },
+                  ] as const
+                ).map((role) => (
                   <button
-                    key={type}
+                    key={role.id}
                     type="button"
-                    onClick={() => setAccountType(type)}
-                    className={`min-h-[44px] rounded-full border text-xs font-semibold transition ${
-                      accountType === type
+                    onClick={() => setAccountType(role.id)}
+                    className={`min-h-[54px] rounded-2xl border px-3 py-2 text-left transition ${
+                      accountType === role.id
                         ? "border-brand-forest bg-brand-forest text-white"
-                        : "border-border bg-canvas text-ink-muted"
+                        : "border-border bg-canvas text-ink"
                     }`}
                   >
-                    {type}
+                    <p className="text-xs font-semibold">{role.label}</p>
+                    <p className={`text-[11px] ${accountType === role.id ? "text-white/80" : "text-ink-muted"}`}>{role.hint}</p>
                   </button>
                 ))}
               </div>
@@ -163,12 +170,12 @@ export default function OnboardingPage() {
                 </label>
                 <label className="flex items-start gap-2.5">
                   <input type="checkbox" checked={aiTrainingOptIn} onChange={(e) => setAiTrainingOptIn(e.target.checked)} className="mt-0.5 accent-brand-forest" />
-                  <span>Separate optional opt-in: allow anonymized crop photos to improve AI models (default OFF).</span>
+                  <span>{isHi ? "वैकल्पिक: आपकी फ़ोटो केवल आपकी अनुमति पर ही AI सुधार हेतु उपयोग होगी।" : "Optional: Your crop photos are never used for AI training unless you turn this on."}</span>
                 </label>
               </div>
 
               <button type="submit" className="min-h-[48px] w-full rounded-full bg-brand-forest font-semibold text-white">
-                Continue to OTP Verification
+                {isHi ? "OTP सत्यापन पर आगे बढ़ें" : "Continue to Free OTP Verification"}
               </button>
             </form>
           )}

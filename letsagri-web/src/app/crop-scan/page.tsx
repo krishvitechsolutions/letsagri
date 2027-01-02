@@ -13,8 +13,8 @@ export default function CropScanPage() {
   const isHi = locale === "hi";
   const [cropName, setCropName] = useState("Tomato");
   const [symptomsNote, setSymptomsNote] = useState("");
-  const [imageQualityOk, setImageQualityOk] = useState(true);
-  const [confidencePct, setConfidencePct] = useState(72);
+  const imageQualityOk = true;
+  const confidencePct = 72;
   const [trainingConsent, setTrainingConsent] = useState(false);
   const [scans, setScans] = useState<ScanCasePreview[]>([]);
   const [latest, setLatest] = useState<ScanCasePreview | null>(null);
@@ -83,8 +83,8 @@ export default function CropScanPage() {
                 : "Validated scope: Wheat, Rice, Cotton & Tomato. Preliminary observations only — zero blanket chemical dosages."}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
-            <ShieldAlert className="h-3.5 w-3.5" /> Phase 6 • safety-v1.0
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
+            <ShieldAlert className="h-3.5 w-3.5" /> {isHi ? "सुरक्षित स्कैन जांच" : "Safety-Gated Screening"}
           </span>
         </div>
 
@@ -115,16 +115,13 @@ export default function CropScanPage() {
               <input value={symptomsNote} onChange={(e) => setSymptomsNote(e.target.value)} placeholder="e.g. Brown circular spots on lower leaves" className="min-h-[44px] w-full rounded-xl border border-border px-3" />
             </label>
 
-            <div className="space-y-2 rounded-2xl bg-canvas p-4 text-xs">
-              <p className="font-semibold text-ink">Test Policy Engine Scenarios (Pre-Model Simulation)</p>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={imageQualityOk} onChange={(e) => setImageQualityOk(e.target.checked)} className="accent-brand-forest" />
-                <span>Photo passes blur & daylight quality check</span>
-              </label>
-              <label className="block space-y-1">
-                <span>Simulated Model Confidence: <strong className="tabular-nums">{confidencePct}%</strong> (threshold: 78%)</span>
-                <input type="range" min={20} max={98} value={confidencePct} onChange={(e) => setConfidencePct(Number(e.target.value))} className="w-full accent-brand-forest" />
-              </label>
+            <div className="rounded-2xl bg-brand-sage-soft p-3.5 text-xs text-brand-deep">
+              <p className="font-semibold">{isHi ? "स्पष्ट स्कैन के लिए 3 फ़ोटो:" : "3-Photo Capture Checklist:"}</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                <li>{isHi ? "प्रभावित पत्ती की दिन की रोशनी में करीबी फ़ोटो" : "Close-up of the affected leaf in natural daylight"}</li>
+                <li>{isHi ? "पूरे पौधे का चित्र" : "Whole plant view showing height and canopy"}</li>
+                <li>{isHi ? "आस-पास के खेत का दृश्य (फैलाव देखने हेतु)" : "Wider field view to see spread across the plot"}</li>
+              </ul>
             </div>
 
             <label className="flex items-start gap-2.5 rounded-2xl border border-border p-3 text-xs">
@@ -148,7 +145,13 @@ export default function CropScanPage() {
                       : "bg-amber-100 text-amber-900"
                   }`}>
                     {latest.decision === "PRELIMINARY_OBSERVATION" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
-                    {latest.decision}
+                    {latest.decision === "UNSUPPORTED_CROP"
+                      ? isHi ? "फ़सल अभी पायलट में नहीं है" : "Crop not yet in pilot"
+                      : latest.decision === "REQUEST_BETTER_PHOTO"
+                        ? isHi ? "कृपया स्पष्ट फ़ोटो दोबारा लें" : "Please retake clearer photo"
+                        : latest.decision === "ESCALATE_TO_EXPERT"
+                          ? isHi ? "विशेषज्ञ समीक्षा के लिए भेजें" : "Recommended for expert review"
+                          : isHi ? "प्रारंभिक अवलोकन" : "Preliminary observation"}
                   </span>
                   <span className="tabular-nums text-xs font-semibold text-ink-muted">
                     {latest.modelVersion} • {latest.policyVersion}
@@ -166,9 +169,14 @@ export default function CropScanPage() {
                     className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-brand-deep px-4 text-xs font-semibold text-white disabled:opacity-60"
                   >
                     <UserCheck className="h-3.5 w-3.5" />
-                    {latest.escalated ? "Escalated to Expert Queue" : "Escalate to Expert"}
+                    {latest.escalated ? (isHi ? "विशेषज्ञ कतार में भेजा गया" : "Sent for Expert Review") : (isHi ? "विशेषज्ञ को भेजें" : "Escalate to Expert")}
                   </button>
                 </div>
+                <p className="text-[11px] text-ink-muted">
+                  {isHi
+                    ? "विशेषज्ञ समीक्षा: एक प्रमाणित कृषि विशेषज्ञ आपकी फ़ोटो देखकर सुरक्षित अगले कदम बताएगा।"
+                    : "What happens next: A verified agronomist reviews your photo and replies with safe next steps."}
+                </p>
               </div>
             )}
 

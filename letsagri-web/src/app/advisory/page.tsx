@@ -142,7 +142,7 @@ export default function AdvisoryPage() {
                   <p className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
                     <span>{exp.regions}</span>
                     <span>• {exp.languages}</span>
-                    <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> Typical reply: {exp.slaHours}h</span>
+                    <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {isHi ? `सामान्य उत्तर समय: ${exp.slaHours} घंटे (सोम–शनि)` : `Typically replies in ${exp.slaHours}h (Mon–Sat, IST)`}</span>
                   </p>
                 </div>
               ))}
@@ -152,7 +152,11 @@ export default function AdvisoryPage() {
               {isLoggedIn ? (
                 <form onSubmit={ask} className="space-y-3 rounded-3xl border border-border bg-surface p-6 text-sm lg:col-span-6">
                   <h2 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus className="h-5 w-5 text-brand-forest" /> Ask an Expert</h2>
-                  <p className="text-xs text-ink-muted">Verification confirms credentials reviewed under our policy — not a guarantee of yield or outcome.</p>
+                  <p className="text-xs text-ink-muted">
+                    {isHi
+                      ? "बेहतर उत्तर के लिए फ़सल की किस्म, बुवाई तारीख, हालिया बारिश और पत्तियों के लक्षण लिखें। सत्यापन केवल शैक्षिक योग्यता जांच दर्शाता है।"
+                      : "Tip: Include crop variety, sowing date, recent rainfall, and leaf symptoms for a faster reply. Verification confirms reviewed credentials under our policy."}
+                  </p>
                   <input required value={cropName} onChange={(e) => setCropName(e.target.value)} placeholder="Crop Name" className="min-h-[42px] w-full rounded-xl border border-border px-3" />
                   <input required minLength={3} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Question subject" className="min-h-[42px] w-full rounded-xl border border-border px-3" />
                   <textarea required minLength={10} rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Describe symptoms, sowing date, weather, and soil observations..." className="w-full rounded-xl border border-border p-3" />
@@ -194,6 +198,9 @@ export default function AdvisoryPage() {
                     <h3 className="mt-2 font-semibold text-ink">{locale === "hi" ? s.titleHi : s.titleEn}</h3>
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
                       <CalendarDays className="h-3.5 w-3.5" /> {s.date} • {s.host}
+                    </p>
+                    <p className="mt-1 text-[11px] text-ink-muted">
+                      {isHi ? "शैक्षिक सत्र — किसी उत्पाद का प्रचार नहीं।" : "Educational session — no commercial product endorsement."}
                     </p>
                     {isLoggedIn ? (
                       <button
