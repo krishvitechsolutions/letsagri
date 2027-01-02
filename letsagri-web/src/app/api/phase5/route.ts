@@ -6,6 +6,7 @@ import {
   extractBearerToken,
   extractCorrelationId,
   fetchBackendJson,
+  requireAuthToken,
   shouldFallbackToPreview,
   verifySameOrigin,
 } from "@/lib/backend-client";
@@ -116,7 +117,9 @@ export async function POST(req: NextRequest) {
   const csrfError = verifySameOrigin(req);
   if (csrfError) return csrfError;
   const correlationId = extractCorrelationId(req);
-  const bearerToken = extractBearerToken(req);
+  const auth = requireAuthToken(req, correlationId);
+  if (auth.error) return auth.error;
+  const bearerToken = auth.token;
   const body = await req.json();
   const list = g.__letsagriPhase5Listings!;
   const cms = getLocalCms();

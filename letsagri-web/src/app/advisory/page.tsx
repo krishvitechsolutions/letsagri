@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { BadgeCheck, CalendarDays, CheckCircle2, Clock, GraduationCap, MessageSquarePlus } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -36,7 +37,8 @@ interface Phase7Snapshot {
 }
 
 export default function AdvisoryPage() {
-  const { locale } = useApp();
+  const { locale, session } = useApp();
+  const isLoggedIn = session.authenticated;
   const [data, setData] = useState<Phase7Snapshot | null>(null);
   const [cropName, setCropName] = useState("Wheat");
   const [subject, setSubject] = useState("");
@@ -144,25 +146,40 @@ export default function AdvisoryPage() {
             </section>
 
             <div className="grid gap-6 lg:grid-cols-12">
-              <form onSubmit={ask} className="space-y-3 rounded-3xl border border-border bg-surface p-6 text-sm lg:col-span-6">
-                <h2 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus className="h-5 w-5 text-brand-forest" /> Ask an Expert</h2>
-                <p className="text-xs text-ink-muted">Verification confirms credentials reviewed under our policy — not a guarantee of yield or outcome.</p>
-                <input required value={cropName} onChange={(e) => setCropName(e.target.value)} placeholder="Crop Name" className="min-h-[42px] w-full rounded-xl border border-border px-3" />
-                <input required minLength={3} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Question subject" className="min-h-[42px] w-full rounded-xl border border-border px-3" />
-                <textarea required minLength={10} rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Describe symptoms, sowing date, weather, and soil observations..." className="w-full rounded-xl border border-border p-3" />
-                <button type="submit" className="min-h-[44px] w-full rounded-full bg-brand-forest font-semibold text-white">Submit Advisory Question</button>
+              {isLoggedIn ? (
+                <form onSubmit={ask} className="space-y-3 rounded-3xl border border-border bg-surface p-6 text-sm lg:col-span-6">
+                  <h2 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus className="h-5 w-5 text-brand-forest" /> Ask an Expert</h2>
+                  <p className="text-xs text-ink-muted">Verification confirms credentials reviewed under our policy — not a guarantee of yield or outcome.</p>
+                  <input required value={cropName} onChange={(e) => setCropName(e.target.value)} placeholder="Crop Name" className="min-h-[42px] w-full rounded-xl border border-border px-3" />
+                  <input required minLength={3} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Question subject" className="min-h-[42px] w-full rounded-xl border border-border px-3" />
+                  <textarea required minLength={10} rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Describe symptoms, sowing date, weather, and soil observations..." className="w-full rounded-xl border border-border p-3" />
+                  <button type="submit" className="min-h-[44px] w-full rounded-full bg-brand-forest font-semibold text-white">Submit Advisory Question</button>
 
-                {data.questions.length > 0 && (
-                  <div className="space-y-2 border-t border-border pt-3">
-                    {data.questions.map((q) => (
-                      <div key={q.id} className="rounded-2xl bg-canvas p-3 text-xs">
-                        <p className="font-semibold text-ink">{q.cropName}: {q.subject} <span className="ml-1 rounded bg-surface px-1.5 py-0.5">{q.status}</span></p>
-                        <p className="mt-1 text-ink-muted">{q.body}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </form>
+                  {data.questions.length > 0 && (
+                    <div className="space-y-2 border-t border-border pt-3">
+                      {data.questions.map((q) => (
+                        <div key={q.id} className="rounded-2xl bg-canvas p-3 text-xs">
+                          <p className="font-semibold text-ink">{q.cropName}: {q.subject} <span className="ml-1 rounded bg-surface px-1.5 py-0.5">{q.status}</span></p>
+                          <p className="mt-1 text-ink-muted">{q.body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </form>
+              ) : (
+                <div className="flex flex-col items-start justify-center space-y-3 rounded-3xl border border-border bg-surface p-6 lg:col-span-6">
+                  <h2 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus className="h-5 w-5 text-brand-forest" /> Ask an Expert</h2>
+                  <p className="text-sm text-ink-muted">
+                    Sign in to ask verified agronomists crop-specific questions and receive evidence-backed responses.
+                  </p>
+                  <Link
+                    href="/login?next=/advisory"
+                    className="inline-flex min-h-[42px] items-center rounded-full bg-brand-forest px-6 text-sm font-semibold text-white"
+                  >
+                    Sign In to Ask
+                  </Link>
+                </div>
+              )}
 
               <section className="space-y-4 rounded-3xl border border-border bg-surface p-6 lg:col-span-6">
                 <h2 className="flex items-center gap-2 text-lg font-bold"><GraduationCap className="h-5 w-5 text-brand-forest" /> Training & Webinars</h2>
@@ -173,14 +190,23 @@ export default function AdvisoryPage() {
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
                       <CalendarDays className="h-3.5 w-3.5" /> {s.date} • {s.host}
                     </p>
-                    <button
-                      type="button"
-                      disabled={s.registered}
-                      onClick={() => registerSession(s.id)}
-                      className="mt-3 min-h-[38px] rounded-full bg-brand-forest px-5 text-xs font-semibold text-white disabled:bg-status-healthy"
-                    >
-                      {s.registered ? "Registered ✓" : "Register Free"}
-                    </button>
+                    {isLoggedIn ? (
+                      <button
+                        type="button"
+                        disabled={s.registered}
+                        onClick={() => registerSession(s.id)}
+                        className="mt-3 min-h-[38px] rounded-full bg-brand-forest px-5 text-xs font-semibold text-white disabled:bg-status-healthy"
+                      >
+                        {s.registered ? "Registered ✓" : "Register Free"}
+                      </button>
+                    ) : (
+                      <Link
+                        href="/login?next=/advisory"
+                        className="mt-3 inline-flex min-h-[38px] items-center rounded-full border border-brand-forest px-5 text-xs font-semibold text-brand-forest hover:bg-brand-sage-soft"
+                      >
+                        Sign in to Register
+                      </Link>
+                    )}
                   </div>
                 ))}
               </section>

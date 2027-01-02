@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { Flag, Lock, MessageCircle, Send, ThumbsUp, Users } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { useApp } from "@/components/AppProviders";
 import type { CommunityPostView, CommunityView } from "@/lib/phase4-store";
 
 interface Phase4Snapshot {
@@ -12,6 +14,8 @@ interface Phase4Snapshot {
 }
 
 export default function CommunitiesPage() {
+  const { session } = useApp();
+  const isLoggedIn = session.authenticated;
   const [data, setData] = useState<Phase4Snapshot | null>(null);
   const [selectedId, setSelectedId] = useState("comm-1");
   const [newPost, setNewPost] = useState("");
@@ -183,15 +187,24 @@ export default function CommunitiesPage() {
                       <p className="text-xs text-ink-muted">Rules: {selected.rules}</p>
                     </div>
                     {selected.visibility === "PUBLIC" ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleJoin(selected.id)}
-                        className={`min-h-[40px] rounded-full px-5 text-xs font-semibold ${
-                          selected.joined ? "border border-border bg-canvas text-ink" : "bg-brand-forest text-white"
-                        }`}
-                      >
-                        {selected.joined ? "Joined" : "Join Group"}
-                      </button>
+                      isLoggedIn ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleJoin(selected.id)}
+                          className={`min-h-[40px] rounded-full px-5 text-xs font-semibold ${
+                            selected.joined ? "border border-border bg-canvas text-ink" : "bg-brand-forest text-white"
+                          }`}
+                        >
+                          {selected.joined ? "Joined" : "Join Group"}
+                        </button>
+                      ) : (
+                        <Link
+                          href="/login?next=/communities"
+                          className="inline-flex min-h-[40px] items-center rounded-full bg-brand-forest px-5 text-xs font-semibold text-white"
+                        >
+                          Sign in to Join
+                        </Link>
+                      )
                     ) : (
                       <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
                         Private • Approval Required
@@ -208,20 +221,34 @@ export default function CommunitiesPage() {
                 </div>
               ) : (
                 <>
-                  <form onSubmit={publishPost} className="space-y-3 rounded-3xl border border-border bg-surface p-5">
-                    <textarea
-                      required
-                      minLength={5}
-                      rows={3}
-                      value={newPost}
-                      onChange={(e) => setNewPost(e.target.value)}
-                      placeholder="Share an observation or question with fellow farmers (no unverified chemical dosages)..."
-                      className="w-full rounded-xl border border-border p-3 text-sm"
-                    />
-                    <button type="submit" className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-brand-forest px-5 text-xs font-semibold text-white">
-                      <Send className="h-3.5 w-3.5" /> Post Update
-                    </button>
-                  </form>
+                  {isLoggedIn ? (
+                    <form onSubmit={publishPost} className="space-y-3 rounded-3xl border border-border bg-surface p-5">
+                      <textarea
+                        required
+                        minLength={5}
+                        rows={3}
+                        value={newPost}
+                        onChange={(e) => setNewPost(e.target.value)}
+                        placeholder="Share an observation or question with fellow farmers (no unverified chemical dosages)..."
+                        className="w-full rounded-xl border border-border p-3 text-sm"
+                      />
+                      <button type="submit" className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-brand-forest px-5 text-xs font-semibold text-white">
+                        <Send className="h-3.5 w-3.5" /> Post Update
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-surface p-5">
+                      <p className="text-sm text-ink-muted">
+                        Sign in to join groups, publish updates, reply, react, or report unsafe advice.
+                      </p>
+                      <Link
+                        href="/login?next=/communities"
+                        className="inline-flex min-h-[40px] shrink-0 items-center rounded-full bg-brand-forest px-5 text-xs font-semibold text-white"
+                      >
+                        Sign In to Post
+                      </Link>
+                    </div>
+                  )}
 
                   <div className="space-y-4">
                     {visiblePosts.length === 0 ? (
@@ -238,13 +265,21 @@ export default function CommunitiesPage() {
                         </div>
                         <p className="mt-2 text-sm text-ink/90">{post.body}</p>
                         <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-ink-muted">
-                          <button type="button" onClick={() => likePost(post.id)} className="inline-flex items-center gap-1 hover:text-brand-forest">
-                            <ThumbsUp className="h-3.5 w-3.5" /> {post.likes} Helpful
-                          </button>
+                          {isLoggedIn ? (
+                            <button type="button" onClick={() => likePost(post.id)} className="inline-flex items-center gap-1 hover:text-brand-forest">
+                              <ThumbsUp className="h-3.5 w-3.5" /> {post.likes} Helpful
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1">
+                              <ThumbsUp className="h-3.5 w-3.5" /> {post.likes} Helpful
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1"><MessageCircle className="h-3.5 w-3.5" /> {post.comments.length} Replies</span>
-                          <button type="button" onClick={() => reportPost(post.id)} className="ml-auto inline-flex items-center gap-1 text-status-alert hover:underline">
-                            <Flag className="h-3.5 w-3.5" /> Report
-                          </button>
+                          {isLoggedIn && (
+                            <button type="button" onClick={() => reportPost(post.id)} className="ml-auto inline-flex items-center gap-1 text-status-alert hover:underline">
+                              <Flag className="h-3.5 w-3.5" /> Report
+                            </button>
+                          )}
                         </div>
 
                         <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
@@ -253,17 +288,19 @@ export default function CommunitiesPage() {
                               <strong>{cm.authorName}:</strong> {cm.body}
                             </p>
                           ))}
-                          <div className="flex gap-2">
-                            <input
-                              value={commentMap[post.id] ?? ""}
-                              onChange={(e) => setCommentMap({ ...commentMap, [post.id]: e.target.value })}
-                              placeholder="Add a reply..."
-                              className="min-h-[38px] flex-1 rounded-full border border-border px-3 text-xs"
-                            />
-                            <button type="button" onClick={() => addComment(post.id)} className="min-h-[38px] rounded-full bg-brand-sage-soft px-4 text-xs font-semibold text-brand-forest">
-                              Reply
-                            </button>
-                          </div>
+                          {isLoggedIn && (
+                            <div className="flex gap-2">
+                              <input
+                                value={commentMap[post.id] ?? ""}
+                                onChange={(e) => setCommentMap({ ...commentMap, [post.id]: e.target.value })}
+                                placeholder="Add a reply..."
+                                className="min-h-[38px] flex-1 rounded-full border border-border px-3 text-xs"
+                              />
+                              <button type="button" onClick={() => addComment(post.id)} className="min-h-[38px] rounded-full bg-brand-sage-soft px-4 text-xs font-semibold text-brand-forest">
+                                Reply
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </article>
                     ))}
