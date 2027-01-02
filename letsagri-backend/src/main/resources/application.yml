@@ -54,3 +54,14 @@ letsagri:
   rate-limit:
     auth-per-minute: ${LETSAGRI_RATE_LIMIT_AUTH_PER_MINUTE:20}
     enquiry-per-minute: ${LETSAGRI_RATE_LIMIT_ENQUIRY_PER_MINUTE:10}
+  otp:
+    provider: ${LETSAGRI_OTP_PROVIDER:logging}
+    webhook-url: ${LETSAGRI_OTP_WEBHOOK_URL:}
+    api-key: ${LETSAGRI_OTP_API_KEY:}
+  weather:
+    provider: ${LETSAGRI_WEATHER_PROVIDER:indicative}
+    base-url: ${LETSAGRI_WEATHER_BASE_URL:https://api.openweathermap.org}
+    api-key: ${LETSAGRI_WEATHER_API_KEY:}
+  storage:
+    provider: ${LETSAGRI_STORAGE_PROVIDER:stub}
+    private-bucket: ${LETSAGRI_GCS_PRIVATE_BUCKET:}
