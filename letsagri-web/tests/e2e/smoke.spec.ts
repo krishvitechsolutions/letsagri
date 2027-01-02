@@ -39,11 +39,13 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     });
     expect(unauthReport.status()).toBe(401);
 
-    // Product detail permalink works and missing IDs return 404
+    // Product detail permalink works, keeps Market active in Navbar, and missing IDs return 404
     await page.goto("/marketplace/m-1");
     await expect(page.getByRole("heading", { name: /Sharbati Wheat/i })).toBeVisible();
     await expect(page.getByText(/Related Listings/i)).toBeVisible();
     await expect(page.getByText(/Safety reminder/i)).toBeVisible();
+    const marketLink = page.getByRole("navigation", { name: /Primary navigation/i }).getByRole("link", { name: "Market", exact: true });
+    await expect(marketLink).toHaveClass(/bg-white/);
     const missingRes = await page.goto("/marketplace/does-not-exist");
     expect(missingRes?.status()).toBe(404);
   });

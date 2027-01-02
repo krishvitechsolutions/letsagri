@@ -68,7 +68,10 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
 
         <div className="hidden items-center gap-1 lg:flex">
           {links.map((item) => {
-            const active = pathname === item.href;
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
@@ -136,7 +139,10 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
         <div className="mx-auto mt-2 max-w-7xl rounded-3xl border border-white/10 bg-brand-deep/95 p-3 text-white shadow-xl backdrop-blur-md lg:hidden">
           <div className="flex flex-col gap-1">
             {links.map((item) => {
-              const active = pathname === item.href;
+              const active =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}

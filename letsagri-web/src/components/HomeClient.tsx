@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
-import { AgriChatWidget, triggerOpenAgriChat } from "./AgriChatWidget";
+import { triggerOpenAgriChat } from "./AgriChatWidget";
 import { useApp } from "./AppProviders";
 import { UI_COPY } from "@/lib/i18n";
 import { getCurrentIndianCropSeason } from "@/lib/ai-chat-policy";
@@ -517,7 +517,6 @@ export function HomeClient({
       </section>
 
       <Footer />
-      <AgriChatWidget />
     </div>
   );
 }

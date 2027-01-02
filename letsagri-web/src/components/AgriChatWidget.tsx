@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Bot, Send, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useApp } from "./AppProviders";
@@ -21,8 +22,10 @@ export function triggerOpenAgriChat(prompt?: string) {
 }
 
 export function AgriChatWidget() {
+  const pathname = usePathname();
   const { locale } = useApp();
   const isHi = locale === "hi";
+  const hiddenOnRoute = pathname.startsWith("/admin") || pathname.startsWith("/login");
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -121,6 +124,10 @@ export function AgriChatWidget() {
     e.preventDefault();
     void sendMessage(input);
   };
+
+  if (hiddenOnRoute) {
+    return null;
+  }
 
   return (
     <>

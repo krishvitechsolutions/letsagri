@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Flag,
@@ -28,7 +29,8 @@ function extractState(location: string): string {
   return parts.length > 1 ? parts[parts.length - 1] : location.trim();
 }
 
-export default function MarketplacePage() {
+function MarketplaceContent() {
+  const searchParams = useSearchParams();
   const { locale, session } = useApp();
   const isHi = locale === "hi";
   const isLoggedIn = session.authenticated;
@@ -39,7 +41,7 @@ export default function MarketplacePage() {
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedState, setSelectedState] = useState<string>("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const [season, setSeason] = useState<string>("all");
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("featured");
@@ -816,5 +818,13 @@ export default function MarketplacePage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function MarketplacePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-surface-soft" />}>
+      <MarketplaceContent />
+    </Suspense>
   );
 }

@@ -9,6 +9,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import type { Locale, SiteConfig } from "@/lib/types";
+import { AgriChatWidget } from "./AgriChatWidget";
 
 export interface ClientSession {
   authenticated: boolean;
@@ -149,6 +150,7 @@ export function AppProviders({
       value={{ locale, setLocale, siteConfig, refreshSiteConfig, session, refreshSession, signOut }}
     >
       {children}
+      <AgriChatWidget />
     </AppContext.Provider>
   );
 }

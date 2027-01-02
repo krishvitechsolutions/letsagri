@@ -244,6 +244,17 @@ function LoginFormContent() {
                 >
                   {isHi ? "OTP सत्यापित करें" : "Verify & Sign In"}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpSent(false);
+                    setOtpCode("");
+                    setError(null);
+                  }}
+                  className="w-full text-center text-xs font-medium text-ink-muted hover:text-brand-forest hover:underline"
+                >
+                  {isHi ? "फ़ोन या ईमेल बदलें" : "Change phone or email"}
+                </button>
               </form>
             ) : (
               <form onSubmit={requestOtp} className="space-y-4">
