@@ -178,7 +178,7 @@ export default function MarketplacePage() {
   const handleShare = async (item: MarketplacePreviewItem) => {
     const title = isHi ? item.nameHi : item.nameEn;
     const text = `${title} — ₹${item.priceInr.toLocaleString("en-IN")}/${item.unit} (${item.location}) on LetsAgri`;
-    const url = `${window.location.origin}/marketplace?q=${encodeURIComponent(item.nameEn)}`;
+    const url = `${window.location.origin}/marketplace/${item.id}`;
     try {
       if (navigator.share) {
         await navigator.share({ title, text, url });
@@ -528,8 +528,9 @@ export default function MarketplacePage() {
                   key={item.id}
                   className="flex flex-col overflow-hidden rounded-[20px] border border-border bg-surface p-4 transition hover:shadow-md"
                 >
-                  <div
-                    className="mb-4 flex h-36 items-center justify-center rounded-2xl text-center"
+                  <Link
+                    href={`/marketplace/${item.id}`}
+                    className="mb-4 flex h-36 items-center justify-center rounded-2xl text-center transition hover:opacity-95"
                     style={{ backgroundColor: item.accentHex }}
                   >
                     <div>
@@ -541,12 +542,12 @@ export default function MarketplacePage() {
                       </p>
                       <p className="text-xs text-brand-deep/80">{item.variety}</p>
                     </div>
-                  </div>
+                  </Link>
 
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold text-ink">
-                      {isHi ? item.nameHi : item.nameEn}
-                    </h3>
+                    <Link href={`/marketplace/${item.id}`} className="font-semibold text-ink hover:text-brand-forest hover:underline">
+                      <h3>{isHi ? item.nameHi : item.nameEn}</h3>
+                    </Link>
                     <span className="tabular-nums whitespace-nowrap text-base font-bold text-brand-forest">
                       ₹{item.priceInr.toLocaleString("en-IN")}
                       <span className="text-xs font-normal text-ink-muted">/{item.unit}</span>

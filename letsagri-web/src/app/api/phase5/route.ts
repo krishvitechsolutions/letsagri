@@ -10,56 +10,13 @@ import {
   shouldFallbackToPreview,
   verifySameOrigin,
 } from "@/lib/backend-client";
-import { MARKETPLACE_PREVIEW_ITEMS, getLocalCms } from "@/lib/cms-store";
-import type { MarketplacePreviewItem } from "@/lib/types";
-
-interface ManagedListing extends MarketplacePreviewItem {
-  status: "PENDING_REVIEW" | "APPROVED" | "REMOVED";
-}
-
-interface BackendListing {
-  id: string;
-  sellerName: string;
-  sellerType: "FARMER" | "VERIFIED_BUSINESS";
-  categorySlug: string;
-  titleEn: string;
-  titleHi: string;
-  varietyOrSpec?: string;
-  description: string;
-  unit: string;
-  expectedPriceInr: number;
-  season: "Rabi" | "Kharif" | "Seasonal";
-  state: string;
-  district: string;
-  status: "PENDING_REVIEW" | "APPROVED" | "PAUSED" | "REJECTED" | "EXPIRED" | "REMOVED";
-}
-
-function mapBackendListing(item: BackendListing): ManagedListing {
-  return {
-    id: item.id,
-    categorySlug: item.categorySlug,
-    nameEn: item.titleEn,
-    nameHi: item.titleHi || item.titleEn,
-    variety: item.varietyOrSpec || "Standard",
-    sellerName: item.sellerName,
-    sellerType: item.sellerType,
-    location: `${item.district}, ${item.state}`,
-    priceInr: Number(item.expectedPriceInr),
-    unit: item.unit,
-    season: item.season || "Seasonal",
-    tags: item.sellerType === "VERIFIED_BUSINESS" ? ["Verified Business"] : ["Direct Farm"],
-    rating: 0,
-    ratingsCount: 0,
-    description: item.description,
-    accentHex: "#DDEBD1",
-    status: item.status === "APPROVED" ? "APPROVED" : item.status === "PENDING_REVIEW" ? "PENDING_REVIEW" : "REMOVED",
-  };
-}
-
-const g = globalThis as unknown as { __letsagriPhase5Listings?: ManagedListing[] };
-if (!g.__letsagriPhase5Listings) {
-  g.__letsagriPhase5Listings = MARKETPLACE_PREVIEW_ITEMS.map((i) => ({ ...i, status: "APPROVED" }));
-}
+import { getLocalCms } from "@/lib/cms-store";
+import {
+  getPreviewListings,
+  mapBackendListing,
+  type BackendListing,
+  type ManagedListing,
+} from "@/lib/marketplace-data";
 
 const CreateListingSchema = z.object({
   categorySlug: z.string().min(2),
@@ -94,6 +51,7 @@ export async function GET(req: NextRequest) {
   const correlationId = extractCorrelationId(req);
   const bearerToken = extractBearerToken(req);
   const includeAll = req.nextUrl.searchParams.get("all") === "1";
+  const singleId = req.nextUrl.searchParams.get("id")?.trim();
 
   const params = new URLSearchParams();
   if (!includeAll) {
@@ -113,7 +71,13 @@ export async function GET(req: NextRequest) {
     correlationId,
   });
   if (remote.ok) {
-    return backendJsonResponse(remote.data.map(mapBackendListing), {
+    const mapped = remote.data.map(mapBackendListing);
+    if (singleId) {
+      const found = mapped.find((i) => i.id === singleId);
+      if (!found) return NextResponse.json({ error: "Listing not found" }, { status: 404 });
+      return backendJsonResponse(found, { source: "spring-boot", correlationId });
+    }
+    return backendJsonResponse(mapped, {
       source: "spring-boot",
       correlationId,
       isPrivate: includeAll,
@@ -123,8 +87,14 @@ export async function GET(req: NextRequest) {
     return backendErrorResponse(remote, correlationId);
   }
 
-  const list = g.__letsagriPhase5Listings!;
-  return backendJsonResponse(includeAll ? list : list.filter((i) => i.status === "APPROVED"), {
+  const list = getPreviewListings();
+  const visible = includeAll ? list : list.filter((i) => i.status === "APPROVED");
+  if (singleId) {
+    const found = visible.find((i) => i.id === singleId);
+    if (!found) return NextResponse.json({ error: "Listing not found" }, { status: 404 });
+    return backendJsonResponse(found, { source: "preview-fallback", correlationId });
+  }
+  return backendJsonResponse(visible, {
     source: "preview-fallback",
     correlationId,
     isPrivate: includeAll,
@@ -139,7 +109,7 @@ export async function POST(req: NextRequest) {
   if (auth.error) return auth.error;
   const bearerToken = auth.token;
   const body = await req.json();
-  const list = g.__letsagriPhase5Listings!;
+  const list = getPreviewListings();
   const cms = getLocalCms();
 
   if (body.action === "CREATE_LISTING") {
