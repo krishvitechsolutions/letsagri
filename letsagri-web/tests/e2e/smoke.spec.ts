@@ -57,8 +57,9 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
 
   test("login page, fixed homepage service links, and 404 boundary work cleanly", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("link", { name: /Farmer Communities/i })).toHaveAttribute("href", "/communities");
-    await expect(page.getByRole("link", { name: /Verified Expert Advisory/i })).toHaveAttribute("href", "/advisory");
+    const services = page.locator("#services");
+    await expect(services.getByRole("link", { name: /Farmer Communities/i })).toHaveAttribute("href", "/communities");
+    await expect(services.getByRole("link", { name: /Verified Expert Advisory/i })).toHaveAttribute("href", "/advisory");
 
     await page.goto("/login");
     await expect(page.getByRole("heading", { name: /Sign in to LetsAgri/i })).toBeVisible();
