@@ -4,6 +4,17 @@ Region: **`asia-south1` (Mumbai)** · IaC: [`terraform/`](terraform/) · Deploy 
 
 ---
 
+## 0. Pending Configuration TODOs (`dev` / `staging` / `prod`)
+
+- [ ] **Custom domains & CORS origins (`cors_allowed_origins`):**
+  - `dev`: confirm final web origin(s) (currently placeholder `http://localhost:3000` in [`terraform.tfvars.example`](terraform/terraform.tfvars.example))
+  - `staging`: confirm final custom domain (currently placeholder `https://staging.letsagri.com` in [`staging.tfvars.example`](terraform/staging.tfvars.example))
+  - `prod`: confirm final custom domains (currently placeholder `https://www.letsagri.com,https://app.letsagri.com,https://admin.letsagri.com` in [`prod.tfvars.example`](terraform/prod.tfvars.example))
+- [ ] **GCP Project IDs & Billing:** confirm real Project IDs for `dev`, `staging`, and `prod` to replace `letsagri-*-000000` placeholders.
+- [ ] **Production web runtime env:** set `LETSAGRI_API_URL` and `LETSAGRI_ALLOW_PREVIEW_FALLBACK=false` on Cloud Run `letsagri-web-*`.
+
+---
+
 ## 1. One-Time Environment Bootstrap (per `dev` / `staging` / `prod` project)
 
 1. **Create GCP project & link billing** in Google Cloud Console (or via `gcloud`).
