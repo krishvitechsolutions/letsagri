@@ -28,9 +28,18 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await expect(page.getByRole("button", { name: /Post Listing/i })).toBeVisible();
   });
 
-  test("communities renders public groups and protects private group posts", async ({ page }) => {
+  test("communities renders public groups and protects private group posts", async ({ page, request }) => {
     await page.goto("/communities");
     await expect(page.getByRole("heading", { name: /Farmer Communities/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Sign In to Post/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Post Update/i })).toHaveCount(0);
+
+    // Server-side guard must reject unauthenticated post mutations with 401
+    const unauth = await request.post("/api/phase4", {
+      data: { action: "CREATE_POST", payload: { communityId: "comm-1", body: "unauthorized test" } },
+    });
+    expect(unauth.status()).toBe(401);
+
     await page.getByRole("button", { name: /Sehore Cotton FPO Circle/i }).click();
     await expect(page.getByText(/Members-only group/i)).toBeVisible();
   });

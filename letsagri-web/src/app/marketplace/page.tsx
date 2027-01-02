@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, MapPin, Plus, Search, ShieldCheck, Star, X } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -9,7 +10,8 @@ import { UI_COPY } from "@/lib/i18n";
 import type { MarketplacePreviewItem, ProductCategory } from "@/lib/types";
 
 export default function MarketplacePage() {
-  const { locale } = useApp();
+  const { locale, session } = useApp();
+  const isLoggedIn = session.authenticated;
   const copy = UI_COPY[locale];
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [listings, setListings] = useState<MarketplacePreviewItem[]>([]);
@@ -365,7 +367,19 @@ export default function MarketplacePage() {
               </button>
             </div>
 
-            {enquirySent ? (
+            {!isLoggedIn ? (
+              <div className="space-y-4 py-4 text-center">
+                <p className="text-sm text-ink-muted">
+                  Please sign in to send a direct enquiry to <strong>{enquiryItem.sellerName}</strong>.
+                </p>
+                <Link
+                  href="/login?next=/marketplace"
+                  className="inline-flex min-h-[44px] items-center rounded-full bg-brand-forest px-6 text-sm font-semibold text-white"
+                >
+                  Sign In to Continue
+                </Link>
+              </div>
+            ) : enquirySent ? (
               <div className="space-y-3 py-4 text-center">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-status-healthy" />
                 <p className="font-semibold">Enquiry Sent</p>
@@ -438,6 +452,19 @@ export default function MarketplacePage() {
                 <X className="h-5 w-5 text-ink-muted" />
               </button>
             </div>
+            {!isLoggedIn ? (
+              <div className="space-y-4 py-4 text-center">
+                <p className="text-sm text-ink-muted">
+                  Please sign in to publish a marketplace listing. Verified business approval is required for regulated seed and input categories.
+                </p>
+                <Link
+                  href="/login?next=/marketplace"
+                  className="inline-flex min-h-[44px] items-center rounded-full bg-brand-forest px-6 text-sm font-semibold text-white"
+                >
+                  Sign In to Post
+                </Link>
+              </div>
+            ) : (
             <form onSubmit={submitNewListing} className="space-y-3 text-sm">
               <p className="rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-900">
                 New listings enter review before appearing publicly. Restricted categories (seeds/inputs) require verified business approval.
@@ -467,6 +494,7 @@ export default function MarketplacePage() {
               <textarea required minLength={10} rows={3} aria-label="Listing description" placeholder="Quality, grade, availability details..." value={newListing.description} onChange={(e) => setNewListing({ ...newListing, description: e.target.value })} className="w-full rounded-xl border border-border p-3" />
               <button type="submit" className="min-h-[44px] w-full rounded-full bg-brand-forest font-semibold text-white">Submit for Review</button>
             </form>
+            )}
           </div>
         </div>
       )}

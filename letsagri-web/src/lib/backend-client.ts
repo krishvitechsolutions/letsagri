@@ -14,6 +14,34 @@ export type DataSource = "spring-boot" | "preview-fallback";
 const DEFAULT_TIMEOUT_MS = 5000;
 
 /**
+ * Enforces an authenticated bearer/cookie session token on protected Next.js BFF mutation routes,
+ * returning HTTP 401 before executing either live backend calls or preview-store fallback mutations.
+ */
+export function requireAuthToken(
+  req: NextRequest,
+  correlationId: string
+): { token: string; error: null } | { token: null; error: NextResponse } {
+  const token = extractBearerToken(req);
+  if (!token) {
+    return {
+      token: null,
+      error: NextResponse.json(
+        { code: "UNAUTHORIZED", message: "Please sign in to perform this action." },
+        {
+          status: 401,
+          headers: {
+            "Cache-Control": "no-store, private",
+            "X-Robots-Tag": "noindex, nofollow",
+            "X-Correlation-Id": correlationId,
+          },
+        }
+      ),
+    };
+  }
+  return { token, error: null };
+}
+
+/**
  * Extracts a bearer JWT from the incoming request's Authorization header
  * or the optional `letsagri_access_token` cookie (for SSR/BFF calls).
  */
