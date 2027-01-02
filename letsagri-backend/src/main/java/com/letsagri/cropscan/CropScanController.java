@@ -2,6 +2,7 @@ package com.letsagri.cropscan;
 
 import com.letsagri.admin.AdminAuditService;
 import com.letsagri.shared.ResourceNotFoundException;
+import com.letsagri.shared.StorageUploadService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -14,7 +15,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -41,19 +41,22 @@ public class CropScanController {
     private final ReviewRepo reviewRepo;
     private final CropScanPolicyEngine policyEngine;
     private final AdminAuditService auditService;
+    private final StorageUploadService storageUploadService;
 
     public CropScanController(
         CaseRepo caseRepo,
         ResultRepo resultRepo,
         ReviewRepo reviewRepo,
         CropScanPolicyEngine policyEngine,
-        AdminAuditService auditService
+        AdminAuditService auditService,
+        StorageUploadService storageUploadService
     ) {
         this.caseRepo = caseRepo;
         this.resultRepo = resultRepo;
         this.reviewRepo = reviewRepo;
         this.policyEngine = policyEngine;
         this.auditService = auditService;
+        this.storageUploadService = storageUploadService;
     }
 
     public record CreateScanRequest(
@@ -91,12 +94,7 @@ public class CropScanController {
         ));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
             "scanCase", saved,
-            "signedUploadSpec", Map.of(
-                "objectKey", "crop-scans/" + farmerId + "/" + saved.getId() + "/leaf.jpg",
-                "uploadMethod", "PUT",
-                "expiresAt", Instant.now().plusSeconds(600).toString(),
-                "bucketPolicy", "PRIVATE_ONLY"
-            )
+            "signedUploadSpec", storageUploadService.createUploadTarget("crop-scans", farmerId.toString(), saved.getId() + ".jpg")
         ));
     }
 

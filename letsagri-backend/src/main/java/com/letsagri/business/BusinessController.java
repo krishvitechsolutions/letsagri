@@ -1,5 +1,6 @@
 package com.letsagri.business;
 
+import com.letsagri.shared.StorageUploadService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -11,8 +12,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,9 +24,11 @@ public class BusinessController {
     }
 
     private final Repo repo;
+    private final StorageUploadService storageUploadService;
 
-    public BusinessController(Repo repo) {
+    public BusinessController(Repo repo, StorageUploadService storageUploadService) {
         this.repo = repo;
+        this.storageUploadService = storageUploadService;
     }
 
     public record CreateBusinessRequest(
@@ -62,16 +63,8 @@ public class BusinessController {
     }
 
     @PostMapping("/documents/upload-url")
-    public Map<String, String> uploadSpec(@RequestParam String fileName, Authentication auth) {
+    public StorageUploadService.SignedUploadSpec uploadSpec(@RequestParam String fileName, Authentication auth) {
         if (auth == null) throw new SecurityException("Authentication required.");
-        String safeName = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
-        String safeOwner = auth.getName().replaceAll("[^a-zA-Z0-9_-]", "");
-        String objectKey = "business-docs/" + safeOwner + "/" + UUID.randomUUID() + "-" + safeName;
-        return Map.of(
-            "objectKey", objectKey,
-            "uploadMethod", "PUT",
-            "expiresAt", Instant.now().plusSeconds(600).toString(),
-            "status", "SIGNED_URL_ADAPTER_STAGING_READY"
-        );
+        return storageUploadService.createUploadTarget("business-docs", auth.getName(), fileName);
     }
 }
