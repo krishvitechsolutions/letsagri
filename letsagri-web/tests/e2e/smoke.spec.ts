@@ -130,4 +130,24 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await expect(nav.getByRole("link", { name: "Scan", exact: true })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Admin CMS", exact: true })).toHaveCount(0);
   });
+
+  test("crop explorer switches tabs and AgriAI chat enforces pesticide dosage safety gate", async ({ page, request }) => {
+    await page.goto("/");
+    await page.getByRole("tab", { name: "Cotton", exact: true }).click();
+    await expect(page.getByText(/Canopy & Boll Scouting/i)).toBeVisible();
+
+    await page.getByRole("button", { name: /Open AgriAI Assistant chat/i }).click();
+    const dialog = page.getByRole("dialog", { name: /AgriAI Assistant Chat/i });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: /Can you suggest a pesticide dose\?/i }).click();
+    await expect(dialog.getByText(/cannot recommend blanket pesticide/i)).toBeVisible();
+
+    const apiRes = await request.post("/api/ai-chat", {
+      data: { message: "Tell me the pesticide dose per litre", locale: "en" },
+    });
+    expect(apiRes.status()).toBe(200);
+    const body = (await apiRes.json()) as { allowDosageGuidance: boolean; escalated: boolean };
+    expect(body.allowDosageGuidance).toBe(false);
+    expect(body.escalated).toBe(true);
+  });
 });
