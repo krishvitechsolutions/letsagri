@@ -84,12 +84,30 @@ const SendEnquirySchema = z.object({
   message: z.string().trim().min(5).max(1000),
 });
 
+const ReportListingSchema = z.object({
+  listingId: z.string().min(1),
+  reason: z.enum(["SCAM", "MISLEADING_CLAIM", "PROHIBITED_ITEM", "WRONG_PRICE", "OTHER"]),
+  details: z.string().trim().max(500).optional(),
+});
+
 export async function GET(req: NextRequest) {
   const correlationId = extractCorrelationId(req);
   const bearerToken = extractBearerToken(req);
   const includeAll = req.nextUrl.searchParams.get("all") === "1";
 
-  const path = includeAll ? "/admin/marketplace/listings" : "/public/marketplace/listings";
+  const params = new URLSearchParams();
+  if (!includeAll) {
+    const category = req.nextUrl.searchParams.get("category");
+    const state = req.nextUrl.searchParams.get("state");
+    const q = req.nextUrl.searchParams.get("q");
+    if (category && category !== "all") params.set("category", category);
+    if (state && state !== "all") params.set("state", state);
+    if (q && q.trim()) params.set("q", q.trim());
+  }
+  const query = params.toString();
+  const path = includeAll
+    ? "/admin/marketplace/listings"
+    : `/public/marketplace/listings${query ? `?${query}` : ""}`;
   const remote = await fetchBackendJson<BackendListing[]>(path, {
     bearerToken: includeAll ? bearerToken : undefined,
     correlationId,
@@ -238,6 +256,50 @@ export async function POST(req: NextRequest) {
       correlationId,
       isPrivate: true,
     });
+  }
+
+  if (body.action === "REPORT_LISTING") {
+    const parsed = ReportListingSchema.safeParse(body.payload);
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+    const remote = await fetchBackendJson(
+      `/marketplace/listings/${encodeURIComponent(parsed.data.listingId)}/report`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          reason: parsed.data.reason,
+          details: parsed.data.details,
+        }),
+        bearerToken,
+        correlationId,
+      }
+    );
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, {
+        status: 201,
+        source: "spring-boot",
+        correlationId,
+        isPrivate: true,
+      });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const target = list.find((i) => i.id === parsed.data.listingId);
+    cms.auditEvents.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actor: "member-preview",
+      action: "LISTING_REPORTED",
+      entityType: "LISTING",
+      entityId: parsed.data.listingId,
+      summary: `Reported listing "${target?.nameEn ?? parsed.data.listingId}" (${parsed.data.reason})${parsed.data.details ? ` — ${parsed.data.details}` : ""}`,
+      createdAt: new Date().toISOString(),
+    });
+    return backendJsonResponse(
+      { reported: true, listingId: parsed.data.listingId, reason: parsed.data.reason },
+      { status: 201, source: "preview-fallback", correlationId, isPrivate: true }
+    );
   }
 
   if (body.action === "SET_STATUS") {
