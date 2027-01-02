@@ -33,7 +33,7 @@ export function Footer() {
             <Link href="/login" className="hover:text-brand-lime">{isHi ? "लॉगिन" : "Sign In"}</Link>
             <Link href="/portal/profile" className="hover:text-brand-lime">{isHi ? "मेरे खेत व सत्यापन" : "My Farms & Verification"}</Link>
             <Link href="/communities" className="hover:text-brand-lime">{isHi ? "किसान समुदाय" : "Farmer Communities"}</Link>
-            <Link href="/crop-scan" className="hover:text-brand-lime">{isHi ? "AI फसल स्कैन पायलट" : "AI Crop Scan Pilot"}</Link>
+            <Link href="/crop-scan" className="hover:text-brand-lime">{isHi ? "AI फसल स्कैन (मोबाइल ऐप)" : "AI Crop Scan (Mobile App)"}</Link>
             <Link href="/advisory" className="hover:text-brand-lime">{isHi ? "प्रमाणित विशेषज्ञ व प्रशिक्षण" : "Verified Experts & Training"}</Link>
             <Link href="/marketplace" className="hover:text-brand-lime">{isHi ? "बाज़ार पूछताछ" : "Marketplace Enquiries"}</Link>
             <Link href="/knowledge" className="hover:text-brand-lime">{isHi ? "जानकारी व FAQ" : "Knowledge & FAQs"}</Link>

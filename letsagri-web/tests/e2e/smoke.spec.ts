@@ -74,16 +74,13 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await expect(page.getByText(/Members-only group/i)).toBeVisible();
   });
 
-  test("AI crop scan enforces unsupported crop gate and dosage ban", async ({ page, context }) => {
-    // Attach preview session cookie so authenticated scan policy evaluation can run
-    await context.addCookies([
-      { name: "letsagri_access_token", value: "e2e-preview-session", domain: "127.0.0.1", path: "/" },
-    ]);
+  test("AI crop scan page clarifies Mobile App Only and keeps dosage ban", async ({ page }) => {
     await page.goto("/crop-scan");
-    await page.locator("select").first().selectOption("Sugarcane");
-    await page.getByRole("button", { name: /Run Safety-Gated Preliminary Check/i }).click();
-    await expect(page.getByText("UNSUPPORTED_CROP").first()).toBeVisible();
-    await expect(page.getByText(/Dosage guidance allowed:/i)).toContainText("false");
+    await expect(page.getByText(/Mobile App Only/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Run Safety-Gated Preliminary Check/i })).toHaveCount(0);
+    await expect(page.getByText(/3-Photo Capture Protocol/i)).toBeVisible();
+    await expect(page.getByText(/blanket pesticide\/fertiliser dosage/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: /Ask a Verified Expert on Web/i })).toHaveAttribute("href", "/advisory");
   });
 
   test("advisory, onboarding, and admin analytics pages load cleanly", async ({ page }) => {

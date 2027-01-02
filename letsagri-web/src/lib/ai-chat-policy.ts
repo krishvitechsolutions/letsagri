@@ -93,15 +93,15 @@ export function evaluateAgriChatMessage(
   if (/(scan|photo|leaf|camera|blur|फ़ोटो|स्कैन|पत्ती|तस्वीर)/i.test(msg)) {
     return {
       reply: isHi
-        ? "बेहतर AI अवलोकन के लिए सुबह या शाम की प्राकृतिक रोशनी में 3 फ़ोटो लें: (1) प्रभावित पत्ती की करीबी तस्वीर (आगे व पीछे), (2) पूरे पौधे का दृश्य, और (3) आसपास के खेत की स्थिति। पायलट कवरेज: गेहूं, धान, कपास और टमाटर।"
-        : "For reliable preliminary screening, capture 3 photos in natural morning or late-afternoon daylight: (1) close-up of the affected leaf (front & back), (2) whole plant view, and (3) wider field view showing spread. Current pilot covers Wheat, Rice, Cotton, and Tomato.",
+        ? "AI फसल स्कैन पायलट केवल LetsAgri मोबाइल ऐप (Android-प्रथम) में उपलब्ध है। बेहतर अवलोकन के लिए दिन की रोशनी में 3 फ़ोटो लें: (1) प्रभावित पत्ती (आगे व पीछे), (2) पूरा पौधा, और (3) आसपास का खेत। पायलट फ़सलें: गेहूं, धान, कपास और टमाटर।"
+        : "AI Crop Scan Pilot is available exclusively in the LetsAgri Mobile App (Android-first) for live guided camera capture. Take 3 photos in natural daylight: (1) affected leaf close-up, (2) whole plant, and (3) wider plot view. Pilot covers Wheat, Rice, Cotton, and Tomato.",
       category: "CROP_SCAN",
       allowDosageGuidance: false,
       escalated: false,
       source: "policy-knowledge",
       suggestedLinks: [
-        { label: isHi ? "AI फसल स्कैन खोलें" : "Open AI Crop Scan", href: "/crop-scan" },
-        { label: isHi ? "ज्ञान केंद्र" : "Read Capture Guide", href: "/knowledge" },
+        { label: isHi ? "मोबाइल ऐप स्कैन जानकारी" : "Mobile App Crop Scan", href: "/crop-scan" },
+        { label: isHi ? "विशेषज्ञ से पूछें" : "Ask Expert on Web", href: "/advisory" },
       ],
     };
   }
