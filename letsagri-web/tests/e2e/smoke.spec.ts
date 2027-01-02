@@ -21,11 +21,23 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await expect(page.getByText(/Notification Preferences/i)).toBeVisible();
   });
 
-  test("marketplace enforces listings-and-enquiries model (no checkout) and displays INR", async ({ page }) => {
+  test("marketplace enforces listings-and-enquiries model (no checkout) and displays INR", async ({ page, request }) => {
     await page.goto("/marketplace");
     await expect(page.getByText(/Listings & Direct Enquiries Only/i)).toBeVisible();
     await expect(page.getByText(/₹/).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /Post Listing/i })).toBeVisible();
+    await expect(page.getByText(/listings? found/i)).toBeVisible();
+
+    // Sort control and state filter work cleanly
+    await page.getByLabel(/Sort by/i).selectOption("price_asc");
+    await page.getByLabel(/State/i).selectOption("Maharashtra");
+    await expect(page.getByText(/listings? found/i)).toBeVisible();
+
+    // Unauthenticated listing reports must be rejected with HTTP 401
+    const unauthReport = await request.post("/api/phase5", {
+      data: { action: "REPORT_LISTING", payload: { listingId: "m-1", reason: "SCAM" } },
+    });
+    expect(unauthReport.status()).toBe(401);
   });
 
   test("communities renders public groups and protects private group posts", async ({ page, request }) => {
