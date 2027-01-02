@@ -250,6 +250,13 @@ paths:
         '201':
           description: Farm created
   /farms/{farmId}/plots:
+    get:
+      tags: [Farmer Records (Phase 2)]
+      summary: List crop plots for a farm (owner or admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Farm plot list
     post:
       tags: [Farmer Records (Phase 2)]
       summary: Add a crop plot under a farm
@@ -625,6 +632,109 @@ paths:
       responses:
         '200':
           description: KPI snapshot
+  /public/categories:
+    get:
+      tags: [Site & CMS]
+      summary: List active configurable product/marketplace categories
+      responses:
+        '200':
+          description: Active categories
+  /admin/categories:
+    get:
+      tags: [Admin]
+      summary: List all product categories including inactive entries
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: All categories
+    post:
+      tags: [Admin]
+      summary: Create a configurable product category (+ audit event)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Category created
+  /auth/token/refresh:
+    post:
+      tags: [Identity & Auth (Phase 2)]
+      summary: Rotate refresh token and issue a fresh JWT access/refresh pair
+      responses:
+        '200':
+          description: Rotated token pair
+        '401':
+          description: Invalid, expired, or replayed refresh token
+  /auth/logout:
+    post:
+      tags: [Identity & Auth (Phase 2)]
+      summary: Revoke active refresh token session
+      responses:
+        '200':
+          description: Signed out
+  /auth/admin/login:
+    post:
+      tags: [Identity & Auth (Phase 2)]
+      summary: Admin username/password login issuing ROLE_ADMIN JWT pair
+      responses:
+        '200':
+          description: Admin token pair
+        '401':
+          description: Invalid credentials
+  /auth/me:
+    get:
+      tags: [Identity & Auth (Phase 2)]
+      summary: Fetch authenticated principal identity, roles, and verification status
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Authenticated user summary
+  /farmers/{userId}/farms:
+    get:
+      tags: [Farmer Records (Phase 2)]
+      summary: List farms owned by a farmer (self or admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Farmer farm list
+  /posts/{postId}/comments:
+    post:
+      tags: [Communities (Phase 4)]
+      summary: Add a comment to an active community post
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Comment created
+  /posts/{postId}/reactions:
+    post:
+      tags: [Communities (Phase 4)]
+      summary: Record a reaction on a community post
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Updated reaction count
+  /admin/marketplace/listings:
+    get:
+      tags: [Admin]
+      summary: List all marketplace listings across review statuses
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: All listings
+  /admin/appeals:
+    get:
+      tags: [Admin]
+      summary: List all submitted appeals for admin review
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Appeal list
+  /admin/appeals/{id}/decision:
+    patch:
+      tags: [Admin]
+      summary: Resolve an appeal (+ audit event)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Appeal updated
 components:
   securitySchemes:
     bearerAuth:
