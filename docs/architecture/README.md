@@ -56,6 +56,7 @@ flowchart TB
 - [ADR-002: Next.js 16 App Router Web Architecture](adr-002-web-nextjs-app-router.md)
 - [ADR-003: Kotlin Multiplatform with Compose Multiplatform UI](adr-003-kmp-compose-multiplatform.md)
 - [ADR-004: Async AI Crop Scan & Agronomic Safety Governance](adr-004-ai-crop-scan-governance.md)
+- [ADR-005: Phase 9 Commerce Blueprint (Dormant & Legal-Gated)](adr-005-phase9-commerce-blueprint.md)
 
 ## 4. Supporting Artifacts
 

@@ -1,3 +1,4 @@
+import { fetchBackendJson } from "./backend-client";
 import type {
   Article,
   AuditEvent,
@@ -144,37 +145,33 @@ export function getLocalCms(): CmsState {
 }
 
 /**
- * API-first fetch helper: calls Spring Boot backend when LETSAGRI_API_URL is set and reachable,
- * otherwise serves the local Phase 1 CMS fallback store matching Flyway V1 seed schema.
+ * API-first fetch helper: calls Spring Boot backend via backend-client.ts when LETSAGRI_API_URL
+ * is set and reachable, otherwise serves the local Phase 1 CMS fallback store matching Flyway V1 seed schema.
  */
-export async function fetchPublicCmsSnapshot(locale: Locale = "en") {
-  const apiUrl = process.env.LETSAGRI_API_URL;
-  if (apiUrl) {
-    try {
-      const [configRes, catsRes, articlesRes, faqsRes] = await Promise.all([
-        fetch(`${apiUrl}/public/site-config`, { next: { revalidate: 30 } }),
-        fetch(`${apiUrl}/public/categories`, { next: { revalidate: 30 } }),
-        fetch(`${apiUrl}/public/articles?locale=${locale}`, { next: { revalidate: 30 } }),
-        fetch(`${apiUrl}/public/faqs?locale=${locale}`, { next: { revalidate: 30 } }),
-      ]);
-      if (configRes.ok && catsRes.ok && articlesRes.ok && faqsRes.ok) {
-        const articlesData = await articlesRes.json();
-        return {
-          source: "backend-api" as const,
-          siteConfig: (await configRes.json()) as SiteConfig,
-          categories: (await catsRes.json()) as ProductCategory[],
-          articles: (articlesData.items ?? []) as Article[],
-          faqs: (await faqsRes.json()) as FaqItem[],
-        };
-      }
-    } catch {
-      // Fallback transparently when backend is offline during frontend-only local dev
-    }
+export async function fetchPublicCmsSnapshot(locale: Locale = "en", correlationId?: string) {
+  const [configRes, catsRes, articlesRes, faqsRes] = await Promise.all([
+    fetchBackendJson<SiteConfig>("/public/site-config", { correlationId, next: { revalidate: 30 } }),
+    fetchBackendJson<ProductCategory[]>("/public/categories", { correlationId, next: { revalidate: 30 } }),
+    fetchBackendJson<{ items?: Article[] }>(`/public/articles?locale=${locale}`, {
+      correlationId,
+      next: { revalidate: 30 },
+    }),
+    fetchBackendJson<FaqItem[]>(`/public/faqs?locale=${locale}`, { correlationId, next: { revalidate: 30 } }),
+  ]);
+
+  if (configRes.ok && catsRes.ok && articlesRes.ok && faqsRes.ok) {
+    return {
+      source: "spring-boot" as const,
+      siteConfig: configRes.data,
+      categories: catsRes.data,
+      articles: articlesRes.data.items ?? [],
+      faqs: faqsRes.data,
+    };
   }
 
   const state = getLocalCms();
   return {
-    source: "local-cms-preview" as const,
+    source: "preview-fallback" as const,
     siteConfig: state.siteConfig,
     categories: state.categories.filter((c) => c.active).sort((a, b) => a.displayOrder - b.displayOrder),
     articles: state.articles.filter((a) => a.status === "PUBLISHED" && a.locale === locale),
