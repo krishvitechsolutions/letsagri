@@ -35,6 +35,9 @@ public class SecurityConfig {
     @Value("${letsagri.cors.allowed-origins}")
     private String allowedOrigins;
 
+    @Value("${letsagri.docs.enabled:false}")
+    private boolean docsEnabled;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenService jwtTokenService) throws Exception {
         var jwtFilter = new JwtAuthenticationFilter(jwtTokenService);
@@ -54,23 +57,27 @@ public class SecurityConfig {
                     res.getWriter().write("{\"code\":\"FORBIDDEN\",\"message\":\"Insufficient permissions.\"}");
                 })
             )
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/public/enquiries").permitAll()
-                .requestMatchers(HttpMethod.POST,
-                    "/api/v1/auth/register",
-                    "/api/v1/auth/otp/request",
-                    "/api/v1/auth/otp/verify",
-                    "/api/v1/auth/token/refresh",
-                    "/api/v1/auth/admin/login"
-                ).permitAll()
-                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().authenticated()
-            )
-            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-            .httpBasic(Customizer.withDefaults());
+            .authorizeHttpRequests(auth -> {
+                auth.requestMatchers("/actuator/health", "/actuator/info").permitAll();
+                if (docsEnabled) {
+                    auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll();
+                } else {
+                    auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").denyAll();
+                }
+                auth
+                    .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/public/enquiries").permitAll()
+                    .requestMatchers(HttpMethod.POST,
+                        "/api/v1/auth/register",
+                        "/api/v1/auth/otp/request",
+                        "/api/v1/auth/otp/verify",
+                        "/api/v1/auth/token/refresh",
+                        "/api/v1/auth/admin/login"
+                    ).permitAll()
+                    .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                    .anyRequest().authenticated();
+            })
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

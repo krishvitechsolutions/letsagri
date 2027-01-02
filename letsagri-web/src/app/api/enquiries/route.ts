@@ -6,6 +6,7 @@ import {
   extractCorrelationId,
   fetchBackendJson,
   shouldFallbackToPreview,
+  verifySameOrigin,
 } from "@/lib/backend-client";
 import { getLocalCms } from "@/lib/cms-store";
 
@@ -18,6 +19,8 @@ const EnquirySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const csrfError = verifySameOrigin(req);
+  if (csrfError) return csrfError;
   const correlationId = extractCorrelationId(req);
   try {
     const body = await req.json();

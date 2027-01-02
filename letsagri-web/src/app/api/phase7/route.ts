@@ -7,6 +7,7 @@ import {
   extractCorrelationId,
   fetchBackendJson,
   shouldFallbackToPreview,
+  verifySameOrigin,
 } from "@/lib/backend-client";
 
 interface ExpertView {
@@ -141,6 +142,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrfError = verifySameOrigin(req);
+  if (csrfError) return csrfError;
   const correlationId = extractCorrelationId(req);
   const bearerToken = extractBearerToken(req);
   const body = await req.json();

@@ -7,6 +7,7 @@ import {
   extractCorrelationId,
   fetchBackendJson,
   shouldFallbackToPreview,
+  verifySameOrigin,
 } from "@/lib/backend-client";
 import {
   buildIndicativeWeather,
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
   const [weatherRes, templatesRes] = await Promise.all([
     fetchBackendJson<WeatherView>(
       `/weather/summary?state=${encodeURIComponent(stateParam)}&district=${encodeURIComponent(districtParam)}`,
-      { correlationId }
+      { bearerToken, correlationId }
     ),
     fetchBackendJson<BackendTemplateView[]>("/public/crop-calendar/templates", { correlationId }),
   ]);
@@ -108,6 +109,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrfError = verifySameOrigin(req);
+  if (csrfError) return csrfError;
   const correlationId = extractCorrelationId(req);
   const bearerToken = extractBearerToken(req);
   const body = await req.json();

@@ -7,6 +7,7 @@ import {
   extractCorrelationId,
   fetchBackendJson,
   shouldFallbackToPreview,
+  verifySameOrigin,
 } from "@/lib/backend-client";
 import { getLocalCms } from "@/lib/cms-store";
 import { getPhase2State } from "@/lib/phase2-store";
@@ -79,6 +80,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrfError = verifySameOrigin(req);
+  if (csrfError) return csrfError;
   const correlationId = extractCorrelationId(req);
   const bearerToken = extractBearerToken(req);
   const body = await req.json();

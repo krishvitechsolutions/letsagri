@@ -37,7 +37,6 @@ export function Footer() {
             <Link href="/advisory" className="hover:text-brand-lime">{isHi ? "प्रमाणित विशेषज्ञ व प्रशिक्षण" : "Verified Experts & Training"}</Link>
             <Link href="/marketplace" className="hover:text-brand-lime">{isHi ? "बाज़ार पूछताछ" : "Marketplace Enquiries"}</Link>
             <Link href="/knowledge" className="hover:text-brand-lime">{isHi ? "जानकारी व FAQ" : "Knowledge & FAQs"}</Link>
-            <Link href="/admin" className="hover:text-brand-lime">{isHi ? "एडमिन CMS कंसोल" : "Admin CMS Console"}</Link>
           </div>
         </div>
 

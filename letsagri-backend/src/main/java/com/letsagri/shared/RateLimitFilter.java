@@ -31,16 +31,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final int authLimit;
     private final int enquiryLimit;
+    private final boolean trustForwardedFor;
     private final ConcurrentHashMap<String, WindowCounter> counters = new ConcurrentHashMap<>();
 
     private record WindowCounter(long windowStartEpoch, AtomicInteger count) {}
 
     public RateLimitFilter(
         @Value("${letsagri.rate-limit.auth-per-minute:20}") int authLimit,
-        @Value("${letsagri.rate-limit.enquiry-per-minute:10}") int enquiryLimit
+        @Value("${letsagri.rate-limit.enquiry-per-minute:10}") int enquiryLimit,
+        @Value("${letsagri.rate-limit.trust-forwarded-for:false}") boolean trustForwardedFor
     ) {
         this.authLimit = authLimit;
         this.enquiryLimit = enquiryLimit;
+        this.trustForwardedFor = trustForwardedFor;
     }
 
     @Override
@@ -102,9 +105,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String clientIp(HttpServletRequest request) {
-        String fwd = request.getHeader("X-Forwarded-For");
-        if (fwd != null && !fwd.isBlank()) {
-            return fwd.split(",")[0].trim();
+        // Only read X-Forwarded-For when explicitly behind a trusted reverse proxy (e.g. Cloud Run),
+        // and always take the rightmost proxy-appended hop rather than the spoofable leftmost value.
+        if (trustForwardedFor) {
+            String fwd = request.getHeader("X-Forwarded-For");
+            if (fwd != null && !fwd.isBlank()) {
+                String[] parts = fwd.split(",");
+                for (int i = parts.length - 1; i >= 0; i--) {
+                    String candidate = parts[i].trim();
+                    if (!candidate.isEmpty()) {
+                        return candidate;
+                    }
+                }
+            }
         }
         return request.getRemoteAddr();
     }
