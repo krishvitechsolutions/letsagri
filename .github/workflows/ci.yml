@@ -57,6 +57,26 @@ jobs:
           python-version: "3.13"
       - run: python -m py_compile letsagri-ai/app/policy.py
       - run: python letsagri-ai/tests/test_policy.py
+      - name: Check OpenAPI v1 contract drift
+        run: python scripts/check_openapi_drift.py
+
+  mobile:
+    name: Mobile (KMP Shared)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: letsagri-mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.7.1"
+      - name: Compile KMP shared Android debug Kotlin
+        run: gradle --no-daemon :shared:compileDebugKotlinAndroid
 
   terraform:
     name: Terraform Validate

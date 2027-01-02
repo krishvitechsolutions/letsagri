@@ -6,9 +6,9 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
     ignore:
-      # Hold TypeScript 7+ until eslint-config-next / typescript-eslint supports TS >= 7.0
+      # Hold TypeScript >= 6.1 until eslint-config-next updates its peer range (>=4.8.4 <6.1.0)
       - dependency-name: "typescript"
-        versions: [">= 7.0.0"]
+        versions: [">= 6.1.0"]
     groups:
       web-minor-and-patch:
         update-types:
