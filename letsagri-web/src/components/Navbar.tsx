@@ -47,14 +47,14 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
           <span className="text-base sm:text-lg">{siteConfig.brandName}</span>
         </Link>
 
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="hidden items-center gap-1 lg:flex">
           {links.map((item) => {
             const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                className={`rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
                   active
                     ? "bg-white text-brand-deep"
                     : "text-white/85 hover:bg-white/10 hover:text-white"
@@ -78,6 +78,13 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
           </button>
 
           <Link
+            href="/login"
+            className="hidden min-h-[40px] items-center rounded-full border border-white/25 bg-transparent px-4 text-sm font-medium text-white transition hover:bg-white/10 sm:inline-flex"
+          >
+            {locale === "hi" ? "लॉगिन" : "Sign In"}
+          </Link>
+
+          <Link
             href="/contact"
             className="hidden min-h-[40px] items-center rounded-full border border-brand-lime/70 bg-transparent px-4 text-sm font-medium text-brand-lime transition hover:bg-brand-lime hover:text-brand-deep sm:inline-flex"
           >
@@ -88,7 +95,7 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
             type="button"
             aria-label="Toggle navigation menu"
             onClick={() => setMobileOpen((v) => !v)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white md:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white lg:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -96,9 +103,9 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
       </nav>
 
       {mobileOpen && (
-        <div className="mx-auto mt-2 max-w-6xl rounded-3xl border border-white/10 bg-brand-deep/95 p-3 text-white shadow-xl backdrop-blur-md md:hidden">
+        <div className="mx-auto mt-2 max-w-6xl rounded-3xl border border-white/10 bg-brand-deep/95 p-3 text-white shadow-xl backdrop-blur-md lg:hidden">
           <div className="flex flex-col gap-1">
-            {[...links, { href: "/contact", label: copy.contact }].map((item) => {
+            {[...links, { href: "/login", label: locale === "hi" ? "लॉगिन" : "Sign In" }, { href: "/contact", label: copy.contact }].map((item) => {
               const active = pathname === item.href;
               return (
                 <Link

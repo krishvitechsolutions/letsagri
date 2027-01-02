@@ -68,8 +68,7 @@ export default function ContactPage() {
               <CheckCircle2 className="mx-auto h-12 w-12 text-status-healthy" />
               <h2 className="text-xl font-bold">Enquiry Submitted</h2>
               <p className="text-sm text-ink-muted">
-                Reference ID: <code className="rounded bg-canvas px-2 py-0.5">{submittedId}</code>. View and triage it in the{" "}
-                <a href="/admin" className="font-semibold text-brand-forest underline">Admin CMS Console</a>.
+                Reference ID: <code className="rounded bg-canvas px-2 py-0.5">{submittedId}</code>. Our team will review your request and respond via your preferred contact channel.
               </p>
               <button
                 type="button"

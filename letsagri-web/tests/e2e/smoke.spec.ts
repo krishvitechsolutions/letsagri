@@ -54,4 +54,18 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await page.getByRole("button", { name: /Analytics & Languages/i }).click();
     await expect(page.getByText(/Regional Language Rollout/i)).toBeVisible();
   });
+
+  test("login page, fixed homepage service links, and 404 boundary work cleanly", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: /Farmer Communities/i })).toHaveAttribute("href", "/communities");
+    await expect(page.getByRole("link", { name: /Verified Expert Advisory/i })).toHaveAttribute("href", "/advisory");
+
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: /Sign in to LetsAgri/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Staff \/ Admin/i })).toBeVisible();
+
+    const resp = await page.goto("/this-route-does-not-exist");
+    expect(resp?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: /Page not found/i })).toBeVisible();
+  });
 });
