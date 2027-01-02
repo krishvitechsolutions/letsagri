@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  backendErrorResponse,
+  backendJsonResponse,
+  extractCorrelationId,
+  fetchBackendJson,
+  shouldFallbackToPreview,
+} from "@/lib/backend-client";
 import { getLocalCms } from "@/lib/cms-store";
 
 const EnquirySchema = z.object({
@@ -11,6 +18,7 @@ const EnquirySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
   try {
     const body = await req.json();
     const parsed = EnquirySchema.safeParse(body);
@@ -21,20 +29,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiUrl = process.env.LETSAGRI_API_URL;
-    if (apiUrl) {
-      try {
-        const res = await fetch(`${apiUrl}/public/enquiries`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(parsed.data),
-        });
-        if (res.ok) {
-          return NextResponse.json(await res.json(), { status: 201 });
-        }
-      } catch {
-        // Fall through to local Phase 1 preview store
-      }
+    const remote = await fetchBackendJson("/public/enquiries", {
+      method: "POST",
+      body: JSON.stringify(parsed.data),
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, {
+        status: 201,
+        source: "spring-boot",
+        correlationId,
+      });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
     }
 
     const state = getLocalCms();
@@ -45,7 +53,11 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
     state.enquiries.unshift(record);
-    return NextResponse.json(record, { status: 201 });
+    return backendJsonResponse(record, {
+      status: 201,
+      source: "preview-fallback",
+      correlationId,
+    });
   } catch {
     return NextResponse.json({ code: "INVALID_JSON", message: "Invalid request payload" }, { status: 400 });
   }

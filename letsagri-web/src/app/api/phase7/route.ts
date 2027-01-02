@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  backendErrorResponse,
+  backendJsonResponse,
+  extractBearerToken,
+  extractCorrelationId,
+  fetchBackendJson,
+  shouldFallbackToPreview,
+} from "@/lib/backend-client";
 
 interface ExpertView {
   id: string;
@@ -92,31 +100,115 @@ const QuestionSchema = z.object({
   body: z.string().trim().min(10).max(1500),
 });
 
-export async function GET() {
-  return NextResponse.json(g.__letsagriPhase7!);
+export async function GET(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
+  const bearerToken = extractBearerToken(req);
+
+  const [expertsRes, trainingRes] = await Promise.all([
+    fetchBackendJson<ExpertView[]>("/public/experts", { correlationId }),
+    fetchBackendJson<TrainingView[]>("/public/training", { correlationId }),
+  ]);
+
+  if (expertsRes.ok && trainingRes.ok) {
+    const preview = g.__letsagriPhase7!;
+    let questions = preview.questions;
+    if (bearerToken) {
+      const qRes = await fetchBackendJson<QuestionView[]>("/advisory/questions", {
+        bearerToken,
+        correlationId,
+      });
+      if (!qRes.ok && !shouldFallbackToPreview(qRes.reason)) {
+        return backendErrorResponse(qRes, correlationId);
+      }
+      if (qRes.ok) questions = qRes.data;
+    }
+
+    return backendJsonResponse(
+      { experts: expertsRes.data, questions, sessions: trainingRes.data },
+      { source: "spring-boot", correlationId, isPrivate: Boolean(bearerToken) }
+    );
+  }
+
+  const firstFailure = !expertsRes.ok ? expertsRes : !trainingRes.ok ? trainingRes : null;
+  if (firstFailure && !shouldFallbackToPreview(firstFailure.reason)) {
+    return backendErrorResponse(firstFailure, correlationId);
+  }
+
+  return backendJsonResponse(g.__letsagriPhase7!, {
+    source: "preview-fallback",
+    correlationId,
+  });
 }
 
 export async function POST(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
+  const bearerToken = extractBearerToken(req);
   const body = await req.json();
   const s = g.__letsagriPhase7!;
 
   if (body.action === "ASK_QUESTION") {
     const parsed = QuestionSchema.safeParse(body.payload);
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+    const remote = await fetchBackendJson<QuestionView>("/advisory/questions", {
+      method: "POST",
+      body: JSON.stringify({
+        cropName: parsed.data.cropName,
+        subject: parsed.data.subject,
+        questionBody: parsed.data.body,
+      }),
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(
+        { ...s, questions: [remote.data, ...s.questions] },
+        { status: 201, source: "spring-boot", correlationId, isPrivate: true }
+      );
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
     s.questions.unshift({
       id: `q-${crypto.randomUUID().slice(0, 8)}`,
       ...parsed.data,
       status: "OPEN",
       createdAt: new Date().toISOString(),
     });
-    return NextResponse.json(s, { status: 201 });
+    return backendJsonResponse(s, {
+      status: 201,
+      source: "preview-fallback",
+      correlationId,
+      isPrivate: true,
+    });
   }
 
   if (body.action === "REGISTER_TRAINING") {
-    const session = s.sessions.find((t) => t.id === body.payload?.id);
+    const sessionId = String(body.payload?.id ?? "");
+    const remote = await fetchBackendJson(`/training/${encodeURIComponent(sessionId)}/register`, {
+      method: "POST",
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(
+        { ...s, registration: remote.data },
+        { source: "spring-boot", correlationId, isPrivate: true }
+      );
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const session = s.sessions.find((t) => t.id === sessionId);
     if (!session) return NextResponse.json({ error: "Not found" }, { status: 404 });
     session.registered = true;
-    return NextResponse.json(s);
+    return backendJsonResponse(s, {
+      source: "preview-fallback",
+      correlationId,
+      isPrivate: true,
+    });
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });
