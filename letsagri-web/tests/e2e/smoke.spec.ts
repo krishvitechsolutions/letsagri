@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
+  test("homepage renders brand, EN/HI toggle works, and fixed Scroll Now label is present", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Grow Green, Grow Better");
+    await expect(page.getByRole("link", { name: /Scroll Now/i })).toBeVisible();
+
+    // Switch to Hindi and confirm localized hero heading renders
+    await page.getByRole("button", { name: /Switch language/i }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("हरा उगाएं, बेहतर उगाएं");
+  });
+
+  test("farmer dashboard tabs (Overview, Calendar, Weather) render cleanly", async ({ page }) => {
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: /Farmer Dashboard/i })).toBeVisible();
+    await page.getByRole("button", { name: "Calendar" }).click();
+    await expect(page.getByText(/Wheat \(Rabi\)/i)).toBeVisible();
+    await page.getByRole("button", { name: "Weather" }).click();
+    await expect(page.getByText(/INDICATIVE_SAMPLE/i)).toBeVisible();
+    await expect(page.getByText(/Notification Preferences/i)).toBeVisible();
+  });
+
+  test("marketplace enforces listings-and-enquiries model (no checkout) and displays INR", async ({ page }) => {
+    await page.goto("/marketplace");
+    await expect(page.getByText(/Listings & Direct Enquiries Only/i)).toBeVisible();
+    await expect(page.getByText(/₹/).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Post Listing/i })).toBeVisible();
+  });
+
+  test("communities renders public groups and protects private group posts", async ({ page }) => {
+    await page.goto("/communities");
+    await expect(page.getByRole("heading", { name: /Farmer Communities/i })).toBeVisible();
+    await page.getByRole("button", { name: /Sehore Cotton FPO Circle/i }).click();
+    await expect(page.getByText(/403 Forbidden/i)).toBeVisible();
+  });
+
+  test("AI crop scan enforces unsupported crop gate and dosage ban", async ({ page }) => {
+    await page.goto("/crop-scan");
+    await page.locator("select").first().selectOption("Sugarcane");
+    await page.getByRole("button", { name: /Run Safety-Gated Preliminary Check/i }).click();
+    await expect(page.getByText("UNSUPPORTED_CROP").first()).toBeVisible();
+    await expect(page.getByText(/Dosage guidance allowed:/i)).toContainText("false");
+  });
+
+  test("advisory, onboarding, and admin analytics pages load cleanly", async ({ page }) => {
+    await page.goto("/advisory");
+    await expect(page.getByText(/Verified Expert/i).first()).toBeVisible();
+
+    await page.goto("/onboarding");
+    await expect(page.getByText(/Privacy & Explicit Consents/i)).toBeVisible();
+
+    await page.goto("/admin");
+    await page.getByRole("button", { name: /Analytics & Languages/i }).click();
+    await expect(page.getByText(/Regional Language Rollout/i)).toBeVisible();
+  });
+});

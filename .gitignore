@@ -19,6 +19,8 @@ node_modules/
 letsagri-web/.next/
 letsagri-web/out/
 letsagri-web/coverage/
+letsagri-web/playwright-report/
+letsagri-web/test-results/
 npm-debug.log*
 *.tsbuildinfo
 
