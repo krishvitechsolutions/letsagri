@@ -59,6 +59,9 @@ export default function ContactPage() {
           <div className="space-y-2 rounded-3xl border border-border bg-surface p-5 text-sm">
             <p className="flex items-center gap-2"><Mail className="h-4 w-4 text-brand-forest" /> {siteConfig.supportEmail}</p>
             <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-brand-forest" /> {siteConfig.supportPhone}</p>
+            <p className="pt-1 text-xs text-ink-muted">
+              Typically replies within 1–2 business days (Mon–Sat, IST). Please never share OTPs or passwords in enquiries.
+            </p>
           </div>
         </div>
 

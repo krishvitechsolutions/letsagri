@@ -260,14 +260,18 @@ export default function CommunitiesPage() {
                   <div className="space-y-4">
                     {visiblePosts.length === 0 ? (
                       <div className="rounded-3xl border border-border bg-surface p-8 text-center text-sm text-ink-muted">
-                        No posts in this group yet. Share the first observation or question above.
+                        {isHi
+                          ? "इस समूह में अभी कोई पोस्ट नहीं है। बुवाई की तारीख, मिट्टी की नमी या स्थानीय मंडी भाव साझा करें।"
+                          : "No posts in this group yet. Share sowing dates, soil moisture observations, or local mandi trends."}
                       </div>
                     ) : visiblePosts.map((post) => (
                       <article key={post.id} className="rounded-3xl border border-border bg-surface p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-ink">{post.authorName}</span>
                           <span className="rounded-full bg-canvas px-2.5 py-0.5 text-[11px] text-ink-muted">
-                            {post.expertVerified ? "Expert Reviewed" : "Community Discussion"}
+                            {post.expertVerified
+                              ? isHi ? "विशेषज्ञ समीक्षित" : "Expert Reviewed"
+                              : isHi ? "किसान अनुभव" : "Farmer Experience"}
                           </span>
                         </div>
                         <p className="mt-2 text-sm text-ink/90">{post.body}</p>

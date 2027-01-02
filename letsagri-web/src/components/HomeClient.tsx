@@ -187,6 +187,39 @@ export function HomeClient({
         </div>
       </section>
 
+      {/* How It Works */}
+      <section className="mx-auto max-w-6xl px-4 pt-14 pb-2 sm:px-6">
+        <div className="grid gap-4 rounded-3xl border border-border bg-surface p-6 sm:grid-cols-3">
+          {[
+            {
+              step: "1",
+              title: locale === "hi" ? "2 मिनट में जुड़ें" : "Sign up in 2 minutes",
+              desc: locale === "hi" ? "फ़ोन या ईमेल OTP से सुरक्षित पंजीकरण।" : "Quick phone or email OTP onboarding — free to browse and learn.",
+            },
+            {
+              step: "2",
+              title: locale === "hi" ? "फ़सल ट्रैक व जांच करें" : "Track crops & leaf checks",
+              desc: locale === "hi" ? "स्टेज रिमाइंडर, मौसम सूचनाएं और प्रारंभिक AI अवलोकन पाएं।" : "Stage reminders, cautious weather cues, and preliminary leaf checks.",
+            },
+            {
+              step: "3",
+              title: locale === "hi" ? "विशेषज्ञ व खरीदारों से जुड़ें" : "Connect with experts & buyers",
+              desc: locale === "hi" ? "प्रमाणित विशेषज्ञ सलाह और सीधी बाज़ार पूछताछ — बिना कमीशन।" : "Ask credential-reviewed agronomists or contact sellers directly.",
+            },
+          ].map((item) => (
+            <div key={item.step} className="flex items-start gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-sage-soft text-sm font-bold text-brand-forest">
+                {item.step}
+              </span>
+              <div>
+                <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+                <p className="mt-0.5 text-xs text-ink-muted">{item.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Services Bento Grid */}
       <section id="services" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div className="mb-10 max-w-2xl">
@@ -251,8 +284,8 @@ export function HomeClient({
                 </p>
                 <p className="mt-1 text-[11px] text-white/75 tabular-nums">
                   {locale === "hi"
-                    ? "विश्वास स्तर: 74% — विशेषज्ञ समीक्षा की सलाह"
-                    : "Confidence: 74% — Expert review recommended"}
+                    ? "उदाहरण चित्र (विश्वास स्तर: 74%) — यह वास्तविक जांच नहीं है"
+                    : "Example illustration (Confidence: 74%) — not a live diagnosis"}
                 </p>
               </div>
             </div>

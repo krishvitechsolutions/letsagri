@@ -17,7 +17,7 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await page.getByRole("button", { name: "Calendar", exact: true }).click();
     await expect(page.getByText(/Wheat \(Rabi\)/i)).toBeVisible();
     await page.getByRole("button", { name: "Weather", exact: true }).click();
-    await expect(page.getByText(/INDICATIVE_SAMPLE/i)).toBeVisible();
+    await expect(page.getByText(/Sample Weather Preview/i)).toBeVisible();
     await expect(page.getByText(/Notification Preferences/i)).toBeVisible();
   });
 
@@ -62,7 +62,7 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     await page.goto("/crop-scan");
     await page.locator("select").first().selectOption("Sugarcane");
     await page.getByRole("button", { name: /Run Safety-Gated Preliminary Check/i }).click();
-    await expect(page.getByText("UNSUPPORTED_CROP").first()).toBeVisible();
+    await expect(page.getByText(/Crop not yet in pilot/i).first()).toBeVisible();
     await expect(page.getByText(/Dosage guidance allowed:/i)).toContainText("false");
   });
 

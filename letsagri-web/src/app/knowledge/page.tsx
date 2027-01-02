@@ -81,7 +81,8 @@ export default function KnowledgePage() {
                 <p className="mt-3 text-sm text-ink/90">{article.body}</p>
                 {article.sourceReference && (
                   <p className="mt-auto pt-4 text-xs text-ink-muted">
-                    Source: {article.sourceReference}
+                    {locale === "hi" ? "स्रोत" : "Source"}: {article.sourceReference} •{" "}
+                    {locale === "hi" ? "समीक्षित" : "Reviewed"}: {article.updatedAt.slice(0, 10)}
                   </p>
                 )}
               </article>

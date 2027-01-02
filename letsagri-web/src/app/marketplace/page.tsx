@@ -274,8 +274,8 @@ export default function MarketplacePage() {
             </div>
             <p className="rounded-2xl bg-canvas p-3 text-[11px] text-ink-muted">
               {isHi
-                ? "ऑनलाइन भुगतान या डिलीवरी की कोई गारंटी नहीं। प्रमाणित बीज व इनपुट के लिए सत्यापित व्यवसाय अनुमोदन आवश्यक है।"
-                : "No online payment or delivery promises. Regulated seed and input categories require verified business approval."}
+                ? "ये विक्रेता द्वारा सुझाए गए अनुमानित भाव हैं। गुणवत्ता, नमी और डिलीवरी की शर्तें सीधे तय करें। प्रमाणित बीज व इनपुट के लिए सत्यापन अनिवार्य है।"
+                : "Seller-quoted indicative prices — confirm grade, moisture, and pickup terms directly. Regulated categories require verified business approval."}
             </p>
           </aside>
 
@@ -286,10 +286,23 @@ export default function MarketplacePage() {
                 <div key={i} className="h-72 animate-pulse rounded-[20px] bg-border/50" />
               ))
             ) : filtered.length === 0 ? (
-              <div className="col-span-full rounded-3xl border border-border bg-surface p-10 text-center text-sm text-ink-muted">
-                {isHi
-                  ? "आपकी खोज या फ़िल्टर के अनुसार कोई लिस्टिंग नहीं मिली।"
-                  : "No listings match your current search or filters. Try clearing filters or checking another category."}
+              <div className="col-span-full space-y-3 rounded-3xl border border-border bg-surface p-10 text-center text-sm text-ink-muted">
+                <p>
+                  {isHi
+                    ? "आपकी खोज या फ़िल्टर के अनुसार कोई लिस्टिंग नहीं मिली।"
+                    : "No listings match your current search or filters."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("all");
+                    setSeason("all");
+                    setSearch("");
+                  }}
+                  className="inline-flex min-h-[38px] items-center rounded-full border border-border px-4 text-xs font-semibold text-ink hover:bg-canvas"
+                >
+                  {isHi ? "सभी फ़िल्टर हटाएं" : "Clear all filters"}
+                </button>
               </div>
             ) : (
               filtered.map((item) => (
@@ -330,7 +343,10 @@ export default function MarketplacePage() {
                       {item.rating} ({item.ratingsCount})
                     </span>
                     {item.sellerType === "VERIFIED_BUSINESS" && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-brand-sage-soft px-2 py-0.5 font-semibold text-brand-forest">
+                      <span
+                        title="Business registration and category documents reviewed by LetsAgri — does not guarantee yield or pricing."
+                        className="inline-flex items-center gap-1 rounded-full bg-brand-sage-soft px-2 py-0.5 font-semibold text-brand-forest"
+                      >
                         <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Verified
                       </span>
                     )}
@@ -404,6 +420,11 @@ export default function MarketplacePage() {
                 <p className="rounded-xl bg-brand-sage-soft p-3 text-xs text-brand-deep">
                   <strong>{enquiryItem.nameEn}</strong> — {enquiryItem.sellerName} (₹
                   {enquiryItem.priceInr.toLocaleString("en-IN")}/{enquiryItem.unit})
+                </p>
+                <p className="rounded-xl border border-status-warn/30 bg-amber-50 p-2.5 text-[11px] text-amber-950">
+                  {isHi
+                    ? "सुरक्षा सूचना: विक्रेता और उपज की जांच किए बिना अग्रिम भुगतान न करें।"
+                    : "Safety tip: Never transfer advance money before verifying the seller and produce quality."}
                 </p>
                 {modalError && (
                   <p role="alert" className="rounded-xl border border-status-alert/30 bg-red-50 px-3 py-2 text-xs text-red-900">

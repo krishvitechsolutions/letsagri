@@ -133,17 +133,22 @@ export default function PortalProfilePage() {
             {/* Accounts & Verification badges */}
             <section className="space-y-4 rounded-3xl border border-border bg-surface p-5">
               <h2 className="text-base font-bold text-ink">Accounts & Badges</h2>
+              <p className="text-xs text-ink-muted">
+                {isHi
+                  ? "मिट्टी का प्रकार, सिंचाई और बुवाई तारीख जोड़ने से रिमाइंडर व विशेषज्ञ सलाह अधिक सटीक होती है।"
+                  : "Adding soil type, irrigation, and sowing date helps personalize crop reminders and expert replies."}
+              </p>
               {data.accounts.map((acc) => (
                 <div key={acc.id} className="rounded-2xl border border-border bg-canvas/50 p-4 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-ink">{acc.businessName || acc.fullName}</p>
                     {acc.verifiedBadge ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-brand-sage-soft px-2 py-0.5 text-[11px] font-semibold text-brand-forest">
+                      <span title="Approved for restricted categories and trust badge." className="inline-flex items-center gap-1 rounded-full bg-brand-sage-soft px-2 py-0.5 text-[11px] font-semibold text-brand-forest">
                         <BadgeCheck className="h-3.5 w-3.5" /> Verified
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                        <Clock className="h-3.5 w-3.5" /> Pending
+                      <span title="Documents under review — usually takes 2–3 working days." className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                        <Clock className="h-3.5 w-3.5" /> Under Review
                       </span>
                     )}
                   </div>
