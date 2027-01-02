@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  backendErrorResponse,
+  backendJsonResponse,
+  extractBearerToken,
+  extractCorrelationId,
+  fetchBackendJson,
+  shouldFallbackToPreview,
+} from "@/lib/backend-client";
 import { getLocalCms } from "@/lib/cms-store";
 
 export interface ScanCasePreview {
@@ -19,6 +27,28 @@ export interface ScanCasePreview {
   createdAt: string;
 }
 
+interface BackendCreateScanResponse {
+  scanCase: {
+    id: string;
+    cropName: string;
+    symptomsNote?: string;
+    trainingConsentGranted: boolean;
+    createdAt: string;
+  };
+  signedUploadSpec?: unknown;
+}
+
+interface BackendAiResult {
+  decision: ScanCasePreview["decision"];
+  candidateIssue: string;
+  confidencePct: number;
+  uncertaintyNote: string;
+  safeNextSteps: string;
+  modelVersion: string;
+  policyVersion: string;
+  allowDosageGuidance: boolean;
+}
+
 const PILOT_CROPS = new Set(["wheat", "rice", "cotton", "tomato"]);
 const g = globalThis as unknown as { __letsagriPhase6?: ScanCasePreview[] };
 if (!g.__letsagriPhase6) {
@@ -33,11 +63,33 @@ const SubmitScanSchema = z.object({
   trainingConsentGranted: z.boolean(),
 });
 
-export async function GET() {
-  return NextResponse.json({ scans: g.__letsagriPhase6! });
+export async function GET(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
+  const bearerToken = extractBearerToken(req);
+
+  const remote = await fetchBackendJson<unknown[]>("/crop-scans", {
+    bearerToken,
+    correlationId,
+  });
+  if (remote.ok) {
+    return backendJsonResponse(
+      { scans: remote.data },
+      { source: "spring-boot", correlationId, isPrivate: true }
+    );
+  }
+  if (!shouldFallbackToPreview(remote.reason)) {
+    return backendErrorResponse(remote, correlationId);
+  }
+
+  return backendJsonResponse(
+    { scans: g.__letsagriPhase6! },
+    { source: "preview-fallback", correlationId, isPrivate: true }
+  );
 }
 
 export async function POST(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
+  const bearerToken = extractBearerToken(req);
   const body = await req.json();
   const scans = g.__letsagriPhase6!;
 
@@ -46,8 +98,64 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
     const { cropName, symptomsNote, imageQualityOk, confidencePct, trainingConsentGranted } = parsed.data;
-    const supported = PILOT_CROPS.has(cropName.toLowerCase());
 
+    const createRes = await fetchBackendJson<BackendCreateScanResponse>("/crop-scans", {
+      method: "POST",
+      body: JSON.stringify({
+        cropName,
+        symptomsNote,
+        trainingConsentGranted,
+      }),
+      bearerToken,
+      correlationId,
+    });
+    if (createRes.ok) {
+      const scanId = createRes.data.scanCase.id;
+      const completeRes = await fetchBackendJson<BackendAiResult>(
+        `/crop-scans/${encodeURIComponent(scanId)}/complete`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            imageQualityOk,
+            simulatedConfidencePct: Math.round(confidencePct),
+            simulatedLabel: "Possible early visual leaf stress",
+            highRisk: false,
+          }),
+          bearerToken,
+          correlationId,
+        }
+      );
+      if (!completeRes.ok) {
+        return backendErrorResponse(completeRes, correlationId);
+      }
+
+      const record: ScanCasePreview = {
+        id: scanId,
+        cropName: createRes.data.scanCase.cropName,
+        symptomsNote: createRes.data.scanCase.symptomsNote ?? "",
+        trainingConsentGranted: createRes.data.scanCase.trainingConsentGranted,
+        decision: completeRes.data.decision,
+        candidateIssue: completeRes.data.candidateIssue,
+        confidencePct: completeRes.data.confidencePct,
+        uncertaintyNote: completeRes.data.uncertaintyNote,
+        safeNextSteps: completeRes.data.safeNextSteps,
+        modelVersion: completeRes.data.modelVersion,
+        policyVersion: completeRes.data.policyVersion,
+        // Hard safety invariant: never allow blanket chemical dosage guidance.
+        allowDosageGuidance: false,
+        escalated: completeRes.data.decision === "ESCALATE_TO_EXPERT",
+        createdAt: createRes.data.scanCase.createdAt,
+      };
+      return backendJsonResponse(
+        { created: record, scans: [record, ...scans] },
+        { status: 201, source: "spring-boot", correlationId, isPrivate: true }
+      );
+    }
+    if (!shouldFallbackToPreview(createRes.reason)) {
+      return backendErrorResponse(createRes, correlationId);
+    }
+
+    const supported = PILOT_CROPS.has(cropName.toLowerCase());
     let decision: ScanCasePreview["decision"] = "PRELIMINARY_OBSERVATION";
     let candidateIssue = "Possible early visual leaf stress";
     let uncertaintyNote = "Preliminary AI observation only — not a guaranteed diagnosis.";
@@ -89,11 +197,30 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
     scans.unshift(record);
-    return NextResponse.json({ created: record, scans }, { status: 201 });
+    return backendJsonResponse(
+      { created: record, scans },
+      { status: 201, source: "preview-fallback", correlationId, isPrivate: true }
+    );
   }
 
   if (body.action === "ESCALATE") {
-    const target = scans.find((s) => s.id === body.payload?.id);
+    const id = String(body.payload?.id ?? "");
+    const remote = await fetchBackendJson(`/crop-scans/${encodeURIComponent(id)}/expert-review`, {
+      method: "POST",
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(
+        { scans, escalated: remote.data },
+        { source: "spring-boot", correlationId, isPrivate: true }
+      );
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const target = scans.find((s) => s.id === id);
     if (!target) return NextResponse.json({ error: "Not found" }, { status: 404 });
     target.escalated = true;
     getLocalCms().auditEvents.unshift({
@@ -105,7 +232,10 @@ export async function POST(req: NextRequest) {
       summary: `Escalated ${target.cropName} scan (${target.decision}) to verified agronomist queue.`,
       createdAt: new Date().toISOString(),
     });
-    return NextResponse.json({ scans });
+    return backendJsonResponse(
+      { scans },
+      { source: "preview-fallback", correlationId, isPrivate: true }
+    );
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });

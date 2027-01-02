@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  backendErrorResponse,
+  backendJsonResponse,
+  extractBearerToken,
+  extractCorrelationId,
+  fetchBackendJson,
+  shouldFallbackToPreview,
+} from "@/lib/backend-client";
 import { getPhase4State, logModerationAudit } from "@/lib/phase4-store";
 
 const CreatePostSchema = z.object({
@@ -19,28 +27,86 @@ const DecisionSchema = z.object({
   status: z.enum(["ACTION_TAKEN", "DISMISSED"]),
 });
 
-export async function GET() {
-  return NextResponse.json(getPhase4State());
+export async function GET(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
+  const bearerToken = extractBearerToken(req);
+
+  const remote = await fetchBackendJson<unknown[]>("/public/communities", { correlationId });
+  if (remote.ok) {
+    const preview = getPhase4State();
+    let reports = preview.reports;
+    if (bearerToken) {
+      const repRes = await fetchBackendJson<typeof preview.reports>("/admin/moderation/reports", {
+        bearerToken,
+        correlationId,
+      });
+      if (repRes.ok) reports = repRes.data;
+    }
+    return backendJsonResponse(
+      { ...preview, communities: remote.data, reports },
+      { source: "spring-boot", correlationId }
+    );
+  }
+  if (!shouldFallbackToPreview(remote.reason)) {
+    return backendErrorResponse(remote, correlationId);
+  }
+
+  return backendJsonResponse(getPhase4State(), {
+    source: "preview-fallback",
+    correlationId,
+  });
 }
 
 export async function POST(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
+  const bearerToken = extractBearerToken(req);
   const body = await req.json();
   const s = getPhase4State();
   const now = new Date().toISOString();
 
   if (body.action === "TOGGLE_JOIN") {
-    const comm = s.communities.find((c) => c.id === body.payload?.id);
+    const id = String(body.payload?.id ?? "");
+    const remote = await fetchBackendJson(`/communities/${encodeURIComponent(id)}/join`, {
+      method: "POST",
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, { source: "spring-boot", correlationId });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const comm = s.communities.find((c) => c.id === id);
     if (!comm) return NextResponse.json({ error: "Not found" }, { status: 404 });
     if (comm.visibility === "PUBLIC") {
       comm.joined = !comm.joined;
       comm.memberCount += comm.joined ? 1 : -1;
     }
-    return NextResponse.json(s);
+    return backendJsonResponse(s, { source: "preview-fallback", correlationId });
   }
 
   if (body.action === "CREATE_POST") {
     const parsed = CreatePostSchema.safeParse(body.payload);
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+    const remote = await fetchBackendJson(
+      `/communities/${encodeURIComponent(parsed.data.communityId)}/posts`,
+      {
+        method: "POST",
+        body: JSON.stringify({ body: parsed.data.body }),
+        bearerToken,
+        correlationId,
+      }
+    );
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, { status: 201, source: "spring-boot", correlationId });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
     s.posts.unshift({
       id: `post-${crypto.randomUUID().slice(0, 8)}`,
       communityId: parsed.data.communityId,
@@ -52,26 +118,75 @@ export async function POST(req: NextRequest) {
       status: "ACTIVE",
       createdAt: now,
     });
-    return NextResponse.json(s, { status: 201 });
+    return backendJsonResponse(s, { status: 201, source: "preview-fallback", correlationId });
   }
 
   if (body.action === "LIKE_POST") {
-    const post = s.posts.find((p) => p.id === body.payload?.postId);
+    const postId = String(body.payload?.postId ?? "");
+    const remote = await fetchBackendJson(`/posts/${encodeURIComponent(postId)}/reactions`, {
+      method: "POST",
+      body: JSON.stringify({ reactionType: "LIKE" }),
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, { source: "spring-boot", correlationId });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const post = s.posts.find((p) => p.id === postId);
     if (post) post.likes += 1;
-    return NextResponse.json(s);
+    return backendJsonResponse(s, { source: "preview-fallback", correlationId });
   }
 
   if (body.action === "ADD_COMMENT") {
-    const post = s.posts.find((p) => p.id === body.payload?.postId);
+    const postId = String(body.payload?.postId ?? "");
     const text = String(body.payload?.body ?? "").trim();
-    if (!post || text.length < 2) return NextResponse.json({ error: "Invalid comment" }, { status: 400 });
+    if (!postId || text.length < 2) return NextResponse.json({ error: "Invalid comment" }, { status: 400 });
+
+    const remote = await fetchBackendJson(`/posts/${encodeURIComponent(postId)}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body: text }),
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, { status: 201, source: "spring-boot", correlationId });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const post = s.posts.find((p) => p.id === postId);
+    if (!post) return NextResponse.json({ error: "Invalid comment" }, { status: 400 });
     post.comments.push({ id: `cm-${crypto.randomUUID().slice(0, 8)}`, authorName: "Farmer Member", body: text });
-    return NextResponse.json(s, { status: 201 });
+    return backendJsonResponse(s, { status: 201, source: "preview-fallback", correlationId });
   }
 
   if (body.action === "REPORT_POST") {
     const parsed = ReportSchema.safeParse(body.payload);
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+    const remote = await fetchBackendJson("/moderation/reports", {
+      method: "POST",
+      body: JSON.stringify({
+        entityType: "POST",
+        entityId: parsed.data.postId,
+        reason: parsed.data.reason,
+        details: parsed.data.details,
+      }),
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, { status: 201, source: "spring-boot", correlationId });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
     const post = s.posts.find((p) => p.id === parsed.data.postId);
     const created = {
       id: `rep-${crypto.randomUUID().slice(0, 8)}`,
@@ -84,12 +199,29 @@ export async function POST(req: NextRequest) {
       createdAt: now,
     };
     s.reports.unshift(created);
-    return NextResponse.json(s, { status: 201 });
+    return backendJsonResponse(s, { status: 201, source: "preview-fallback", correlationId });
   }
 
   if (body.action === "DECIDE_REPORT") {
     const parsed = DecisionSchema.safeParse(body.payload);
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+    const remote = await fetchBackendJson(
+      `/admin/moderation/reports/${encodeURIComponent(parsed.data.id)}/decision`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status: parsed.data.status }),
+        bearerToken,
+        correlationId,
+      }
+    );
+    if (remote.ok) {
+      return backendJsonResponse(remote.data, { source: "spring-boot", correlationId, isPrivate: true });
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
     const rep = s.reports.find((r) => r.id === parsed.data.id);
     if (!rep) return NextResponse.json({ error: "Report not found" }, { status: 404 });
     rep.status = parsed.data.status;
@@ -98,7 +230,7 @@ export async function POST(req: NextRequest) {
       if (target) target.status = "REMOVED";
     }
     logModerationAudit("MODERATION_DECISION", rep.id, `Resolved report (${rep.reason}) -> ${rep.status}`);
-    return NextResponse.json(s);
+    return backendJsonResponse(s, { source: "preview-fallback", correlationId, isPrivate: true });
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });

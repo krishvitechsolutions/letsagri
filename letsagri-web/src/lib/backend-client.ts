@@ -1,3 +1,52 @@
+import { NextRequest, NextResponse } from "next/server";
+
+export type BackendResult<T> =
+  | { ok: true; status: number; data: T }
+  | {
+      ok: false;
+      reason: "unconfigured" | "unreachable" | "http_error";
+      status?: number;
+      errorBody?: unknown;
+    };
+
+export type DataSource = "spring-boot" | "preview-fallback";
+
+const DEFAULT_TIMEOUT_MS = 5000;
+
+/**
+ * Extracts a bearer JWT from the incoming request's Authorization header
+ * or the optional `letsagri_access_token` cookie (for SSR/BFF calls).
+ */
+export function extractBearerToken(req: NextRequest): string | undefined {
+  const authHeader = req.headers.get("authorization");
+  if (authHeader?.toLowerCase().startsWith("bearer ")) {
+    const token = authHeader.slice(7).trim();
+    if (token) return token;
+  }
+  const cookieToken = req.cookies.get("letsagri_access_token")?.value?.trim();
+  return cookieToken || undefined;
+}
+
+/**
+ * Propagates an incoming X-Correlation-Id header or generates a new UUID.
+ */
+export function extractCorrelationId(req: NextRequest): string {
+  return req.headers.get("x-correlation-id")?.trim() || crypto.randomUUID();
+}
+
+/**
+ * Returns true when preview fallback is allowed for the given failure reason.
+ * Real backend HTTP errors (4xx/5xx) are never masked by preview data.
+ * In staging/prod, set LETSAGRI_ALLOW_PREVIEW_FALLBACK=false so outages return 503.
+ */
+export function shouldFallbackToPreview(
+  reason: "unconfigured" | "unreachable" | "http_error"
+): boolean {
+  if (reason === "unconfigured") return true;
+  if (reason === "http_error") return false;
+  return process.env.LETSAGRI_ALLOW_PREVIEW_FALLBACK !== "false";
+}
+
 /**
  * Centralized server-side BFF helper forwarding Next.js API calls to Spring Boot (/api/v1)
  * when LETSAGRI_API_URL is configured. Forwards X-Correlation-Id and enforces a 5s timeout.
@@ -5,7 +54,7 @@
 export async function fetchBackendJson<T>(
   path: string,
   init: RequestInit & { bearerToken?: string; correlationId?: string } = {}
-): Promise<{ ok: true; status: number; data: T } | { ok: false; reason: "unconfigured" | "unreachable" | "http_error"; status?: number }> {
+): Promise<BackendResult<T>> {
   const baseUrl = process.env.LETSAGRI_API_URL?.replace(/\/+$/, "");
   if (!baseUrl) {
     return { ok: false, reason: "unconfigured" };
@@ -27,14 +76,80 @@ export async function fetchBackendJson<T>(
       ...init,
       headers,
       cache: "no-store",
-      signal: init.signal ?? AbortSignal.timeout(5000),
+      signal: init.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
+
+    const contentType = res.headers.get("content-type") ?? "";
+    const isJson = contentType.includes("application/json");
+
     if (!res.ok) {
-      return { ok: false, reason: "http_error", status: res.status };
+      let errorBody: unknown = undefined;
+      try {
+        errorBody = isJson ? await res.json() : await res.text();
+      } catch {
+        errorBody = undefined;
+      }
+      return { ok: false, reason: "http_error", status: res.status, errorBody };
     }
-    const data = (await res.json()) as T;
+
+    if (res.status === 204) {
+      return { ok: true, status: 204, data: undefined as T };
+    }
+
+    const data = (isJson ? await res.json() : await res.text()) as T;
     return { ok: true, status: res.status, data };
   } catch {
     return { ok: false, reason: "unreachable" };
   }
+}
+
+/**
+ * Wraps a JSON response with consistent tracing, source, and privacy headers.
+ */
+export function backendJsonResponse<T>(
+  data: T,
+  options: {
+    status?: number;
+    source: DataSource;
+    correlationId: string;
+    isPrivate?: boolean;
+  }
+): NextResponse {
+  const headers: Record<string, string> = {
+    "X-Data-Source": options.source,
+    "X-Correlation-Id": options.correlationId,
+    "Cache-Control": "no-store",
+  };
+  if (options.isPrivate) {
+    headers["X-Robots-Tag"] = "noindex, nofollow";
+  }
+  return NextResponse.json(data, { status: options.status ?? 200, headers });
+}
+
+/**
+ * Converts a non-fallback BackendResult failure into an explicit HTTP error response.
+ */
+export function backendErrorResponse(
+  result: Extract<BackendResult<unknown>, { ok: false }>,
+  correlationId: string
+): NextResponse {
+  const status = result.reason === "http_error" ? (result.status ?? 502) : 503;
+  const payload =
+    result.reason === "http_error" && result.errorBody !== undefined
+      ? typeof result.errorBody === "string"
+        ? { code: "BACKEND_ERROR", message: result.errorBody }
+        : result.errorBody
+      : {
+          code: "BACKEND_UNAVAILABLE",
+          message: "Upstream LetsAgri API is currently unreachable.",
+        };
+
+  return NextResponse.json(payload, {
+    status,
+    headers: {
+      "X-Data-Source": "spring-boot",
+      "X-Correlation-Id": correlationId,
+      "Cache-Control": "no-store",
+    },
+  });
 }

@@ -1,10 +1,57 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  backendErrorResponse,
+  backendJsonResponse,
+  extractBearerToken,
+  extractCorrelationId,
+  fetchBackendJson,
+  shouldFallbackToPreview,
+} from "@/lib/backend-client";
 import { MARKETPLACE_PREVIEW_ITEMS, getLocalCms } from "@/lib/cms-store";
 import type { MarketplacePreviewItem } from "@/lib/types";
 
 interface ManagedListing extends MarketplacePreviewItem {
   status: "PENDING_REVIEW" | "APPROVED" | "REMOVED";
+}
+
+interface BackendListing {
+  id: string;
+  sellerName: string;
+  sellerType: "FARMER" | "VERIFIED_BUSINESS";
+  categorySlug: string;
+  titleEn: string;
+  titleHi: string;
+  varietyOrSpec?: string;
+  description: string;
+  unit: string;
+  expectedPriceInr: number;
+  season: "Rabi" | "Kharif" | "Seasonal";
+  state: string;
+  district: string;
+  status: "PENDING_REVIEW" | "APPROVED" | "PAUSED" | "REJECTED" | "EXPIRED" | "REMOVED";
+}
+
+function mapBackendListing(item: BackendListing): ManagedListing {
+  return {
+    id: item.id,
+    categorySlug: item.categorySlug,
+    nameEn: item.titleEn,
+    nameHi: item.titleHi || item.titleEn,
+    variety: item.varietyOrSpec || "Standard",
+    sellerName: item.sellerName,
+    sellerType: item.sellerType,
+    location: `${item.district}, ${item.state}`,
+    priceInr: Number(item.expectedPriceInr),
+    unit: item.unit,
+    season: item.season || "Seasonal",
+    tags: item.sellerType === "VERIFIED_BUSINESS" ? ["Verified Business"] : ["Direct Farm"],
+    rating: 0,
+    ratingsCount: 0,
+    description: item.description,
+    accentHex: "#DDEBD1",
+    status: item.status === "APPROVED" ? "APPROVED" : item.status === "PENDING_REVIEW" ? "PENDING_REVIEW" : "REMOVED",
+  };
 }
 
 const g = globalThis as unknown as { __letsagriPhase5Listings?: ManagedListing[] };
@@ -21,15 +68,41 @@ const CreateListingSchema = z.object({
   unit: z.string().trim().min(1).max(30),
   season: z.enum(["Rabi", "Kharif", "Seasonal"]),
   description: z.string().trim().min(10).max(400),
+  quantity: z.number().positive().optional(),
 });
 
 export async function GET(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
+  const bearerToken = extractBearerToken(req);
   const includeAll = req.nextUrl.searchParams.get("all") === "1";
+
+  const path = includeAll ? "/admin/marketplace/listings" : "/public/marketplace/listings";
+  const remote = await fetchBackendJson<BackendListing[]>(path, {
+    bearerToken: includeAll ? bearerToken : undefined,
+    correlationId,
+  });
+  if (remote.ok) {
+    return backendJsonResponse(remote.data.map(mapBackendListing), {
+      source: "spring-boot",
+      correlationId,
+      isPrivate: includeAll,
+    });
+  }
+  if (!shouldFallbackToPreview(remote.reason)) {
+    return backendErrorResponse(remote, correlationId);
+  }
+
   const list = g.__letsagriPhase5Listings!;
-  return NextResponse.json(includeAll ? list : list.filter((i) => i.status === "APPROVED"));
+  return backendJsonResponse(includeAll ? list : list.filter((i) => i.status === "APPROVED"), {
+    source: "preview-fallback",
+    correlationId,
+    isPrivate: includeAll,
+  });
 }
 
 export async function POST(req: NextRequest) {
+  const correlationId = extractCorrelationId(req);
+  const bearerToken = extractBearerToken(req);
   const body = await req.json();
   const list = g.__letsagriPhase5Listings!;
   const cms = getLocalCms();
@@ -37,6 +110,37 @@ export async function POST(req: NextRequest) {
   if (body.action === "CREATE_LISTING") {
     const parsed = CreateListingSchema.safeParse(body.payload);
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+
+    const [districtRaw, stateRaw] = parsed.data.location.split(",").map((part) => part.trim());
+    const remote = await fetchBackendJson<BackendListing>("/marketplace/listings", {
+      method: "POST",
+      body: JSON.stringify({
+        sellerName: parsed.data.sellerName,
+        categorySlug: parsed.data.categorySlug,
+        titleEn: parsed.data.nameEn,
+        titleHi: parsed.data.nameEn,
+        description: parsed.data.description,
+        quantity: parsed.data.quantity ?? 1,
+        unit: parsed.data.unit,
+        expectedPriceInr: parsed.data.priceInr,
+        season: parsed.data.season,
+        district: districtRaw || parsed.data.location,
+        state: stateRaw || "India",
+      }),
+      bearerToken,
+      correlationId,
+    });
+    if (remote.ok) {
+      const created = mapBackendListing(remote.data);
+      return backendJsonResponse(
+        { created, listings: [created, ...list] },
+        { status: 201, source: "spring-boot", correlationId }
+      );
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
     const created: ManagedListing = {
       id: `m-${crypto.randomUUID().slice(0, 8)}`,
       categorySlug: parsed.data.categorySlug,
@@ -66,13 +170,37 @@ export async function POST(req: NextRequest) {
       summary: `Submitted listing "${created.nameEn}" (${created.categorySlug}) — awaiting review.`,
       createdAt: new Date().toISOString(),
     });
-    return NextResponse.json({ created, listings: list }, { status: 201 });
+    return backendJsonResponse(
+      { created, listings: list },
+      { status: 201, source: "preview-fallback", correlationId }
+    );
   }
 
   if (body.action === "SET_STATUS") {
-    const target = list.find((i) => i.id === body.payload?.id);
-    if (!target) return NextResponse.json({ error: "Listing not found" }, { status: 404 });
+    const id = String(body.payload?.id ?? "");
     const status = body.payload?.status as ManagedListing["status"];
+
+    const remote = await fetchBackendJson<BackendListing>(
+      `/admin/marketplace/listings/${encodeURIComponent(id)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+        bearerToken,
+        correlationId,
+      }
+    );
+    if (remote.ok) {
+      return backendJsonResponse(
+        { listings: [mapBackendListing(remote.data)] },
+        { source: "spring-boot", correlationId, isPrivate: true }
+      );
+    }
+    if (!shouldFallbackToPreview(remote.reason)) {
+      return backendErrorResponse(remote, correlationId);
+    }
+
+    const target = list.find((i) => i.id === id);
+    if (!target) return NextResponse.json({ error: "Listing not found" }, { status: 404 });
     target.status = status;
     cms.auditEvents.unshift({
       id: `aud-${crypto.randomUUID().slice(0, 8)}`,
@@ -83,7 +211,7 @@ export async function POST(req: NextRequest) {
       summary: `Set listing "${target.nameEn}" to ${status}.`,
       createdAt: new Date().toISOString(),
     });
-    return NextResponse.json({ listings: list });
+    return backendJsonResponse({ listings: list }, { source: "preview-fallback", correlationId, isPrivate: true });
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });
