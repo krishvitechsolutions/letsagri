@@ -14,9 +14,9 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
   test("farmer dashboard tabs (Overview, Calendar, Weather) render cleanly", async ({ page }) => {
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: /Farmer Dashboard/i })).toBeVisible();
-    await page.getByRole("button", { name: "Calendar" }).click();
+    await page.getByRole("button", { name: "Calendar", exact: true }).click();
     await expect(page.getByText(/Wheat \(Rabi\)/i)).toBeVisible();
-    await page.getByRole("button", { name: "Weather" }).click();
+    await page.getByRole("button", { name: "Weather", exact: true }).click();
     await expect(page.getByText(/INDICATIVE_SAMPLE/i)).toBeVisible();
     await expect(page.getByText(/Notification Preferences/i)).toBeVisible();
   });
