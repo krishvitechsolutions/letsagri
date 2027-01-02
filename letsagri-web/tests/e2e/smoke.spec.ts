@@ -69,4 +69,22 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     expect(resp?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: /Page not found/i })).toBeVisible();
   });
+
+  test("logged-out navbar shows only public links and hides private/admin routes", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/");
+    const nav = page.getByRole("navigation", { name: /Primary navigation/i });
+    await expect(nav.getByRole("link", { name: "Home", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Market", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Groups", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Experts", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Knowledge", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Sign In", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Contact Us", exact: true })).toBeVisible();
+
+    await expect(nav.getByRole("link", { name: "Dashboard", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "My Farms", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Scan", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Admin CMS", exact: true })).toHaveCount(0);
+  });
 });
