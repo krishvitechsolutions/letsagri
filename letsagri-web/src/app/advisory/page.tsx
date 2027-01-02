@@ -38,6 +38,7 @@ interface Phase7Snapshot {
 
 export default function AdvisoryPage() {
   const { locale, session } = useApp();
+  const isHi = locale === "hi";
   const isLoggedIn = session.authenticated;
   const [data, setData] = useState<Phase7Snapshot | null>(null);
   const [cropName, setCropName] = useState("Wheat");
@@ -96,14 +97,16 @@ export default function AdvisoryPage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-ink">
-              Verified Expert Advisory & Training
+              {isHi ? "प्रमाणित कृषि विशेषज्ञ व प्रशिक्षण" : "Verified Expert Advisory & Training"}
             </h1>
             <p className="text-sm text-ink-muted">
-              Credential-reviewed agronomists, evidence-backed answers, and transparent training programmes.
+              {isHi
+                ? "प्रमाणित कृषि विशेषज्ञ, स्रोत-आधारित मार्गदर्शन और पारदर्शी प्रशिक्षण सत्र।"
+                : "Credential-reviewed agronomists, evidence-backed answers, and transparent training programmes."}
             </p>
           </div>
           <span className="rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
-            Evidence-Backed Guidance
+            {isHi ? "स्रोत-आधारित मार्गदर्शन" : "Evidence-Backed Guidance"}
           </span>
         </div>
 
@@ -168,21 +171,23 @@ export default function AdvisoryPage() {
                 </form>
               ) : (
                 <div className="flex flex-col items-start justify-center space-y-3 rounded-3xl border border-border bg-surface p-6 lg:col-span-6">
-                  <h2 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus className="h-5 w-5 text-brand-forest" /> Ask an Expert</h2>
+                  <h2 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus className="h-5 w-5 text-brand-forest" /> {isHi ? "विशेषज्ञ से पूछें" : "Ask an Expert"}</h2>
                   <p className="text-sm text-ink-muted">
-                    Sign in to ask verified agronomists crop-specific questions and receive evidence-backed responses.
+                    {isHi
+                      ? "प्रमाणित कृषि विशेषज्ञों से फसल-विशिष्ट प्रश्न पूछने के लिए लॉगिन करें।"
+                      : "Sign in to ask verified agronomists crop-specific questions and receive evidence-backed responses."}
                   </p>
                   <Link
                     href="/login?next=/advisory"
                     className="inline-flex min-h-[42px] items-center rounded-full bg-brand-forest px-6 text-sm font-semibold text-white"
                   >
-                    Sign In to Ask
+                    {isHi ? "प्रश्न पूछने हेतु लॉगिन करें" : "Sign In to Ask"}
                   </Link>
                 </div>
               )}
 
               <section className="space-y-4 rounded-3xl border border-border bg-surface p-6 lg:col-span-6">
-                <h2 className="flex items-center gap-2 text-lg font-bold"><GraduationCap className="h-5 w-5 text-brand-forest" /> Training & Webinars</h2>
+                <h2 className="flex items-center gap-2 text-lg font-bold"><GraduationCap className="h-5 w-5 text-brand-forest" /> {isHi ? "प्रशिक्षण व वेबिनार" : "Training & Webinars"}</h2>
                 {data.sessions.map((s) => (
                   <div key={s.id} className="rounded-2xl border border-border p-4 text-sm">
                     <span className="rounded-full bg-brand-sage-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand-forest">{s.topic} • {s.mode}</span>
@@ -204,7 +209,7 @@ export default function AdvisoryPage() {
                         href="/login?next=/advisory"
                         className="mt-3 inline-flex min-h-[38px] items-center rounded-full border border-brand-forest px-5 text-xs font-semibold text-brand-forest hover:bg-brand-sage-soft"
                       >
-                        Sign in to Register
+                        {isHi ? "पंजीकरण हेतु लॉगिन करें" : "Sign in to Register"}
                       </Link>
                     )}
                   </div>

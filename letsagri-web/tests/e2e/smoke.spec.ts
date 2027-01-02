@@ -40,6 +40,16 @@ test.describe("LetsAgri Core User Journeys (Smoke E2E)", () => {
     });
     expect(unauth.status()).toBe(401);
 
+    const unauthAdmin = await request.post("/api/admin", {
+      data: { action: "CREATE_CATEGORY", payload: { slug: "test", nameEn: "Test", nameHi: "टेस्ट", requiresApproval: false } },
+    });
+    expect(unauthAdmin.status()).toBe(401);
+
+    const unauthScan = await request.post("/api/phase6", {
+      data: { action: "RUN_SCAN", payload: { cropName: "Wheat", imageQualityOk: true, confidencePct: 80, trainingConsentGranted: false } },
+    });
+    expect(unauthScan.status()).toBe(401);
+
     await page.getByRole("button", { name: /Sehore Cotton FPO Circle/i }).click();
     await expect(page.getByText(/Members-only group/i)).toBeVisible();
   });

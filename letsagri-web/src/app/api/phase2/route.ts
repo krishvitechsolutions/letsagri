@@ -6,6 +6,7 @@ import {
   extractBearerToken,
   extractCorrelationId,
   fetchBackendJson,
+  requireAuthToken,
   shouldFallbackToPreview,
   verifySameOrigin,
 } from "@/lib/backend-client";
@@ -83,8 +84,14 @@ export async function POST(req: NextRequest) {
   const csrfError = verifySameOrigin(req);
   if (csrfError) return csrfError;
   const correlationId = extractCorrelationId(req);
-  const bearerToken = extractBearerToken(req);
   const body = await req.json();
+  // Account registration stays public; all farm, plot, and admin verification mutations require login.
+  let bearerToken: string | undefined;
+  if (body.action !== "REGISTER") {
+    const auth = requireAuthToken(req, correlationId);
+    if (auth.error) return auth.error;
+    bearerToken = auth.token;
+  }
   const state = getPhase2State();
   const cms = getLocalCms();
   const now = new Date().toISOString();

@@ -11,6 +11,7 @@ import type { MarketplacePreviewItem, ProductCategory } from "@/lib/types";
 
 export default function MarketplacePage() {
   const { locale, session } = useApp();
+  const isHi = locale === "hi";
   const isLoggedIn = session.authenticated;
   const copy = UI_COPY[locale];
   const [categories, setCategories] = useState<ProductCategory[]>([]);
@@ -196,7 +197,7 @@ export default function MarketplacePage() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-brand-sage-soft px-4 text-sm font-medium text-brand-deep">
               <MapPin className="h-4 w-4 text-brand-forest" aria-hidden="true" />
-              <span>India-wide • INR (₹)</span>
+              <span>{isHi ? "अखिल भारत • INR (₹)" : "India-wide • INR (₹)"}</span>
             </div>
             <button
               type="button"
@@ -206,7 +207,7 @@ export default function MarketplacePage() {
               }}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-brand-forest px-5 text-xs font-semibold text-white hover:brightness-110"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" /> Post Listing
+              <Plus className="h-4 w-4" aria-hidden="true" /> {isHi ? "लिस्टिंग डालें" : "Post Listing"}
             </button>
           </div>
         </div>
@@ -255,9 +256,9 @@ export default function MarketplacePage() {
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Left filter rail */}
           <aside className="h-fit space-y-5 rounded-3xl border border-border bg-surface p-5 lg:col-span-3">
-            <h2 className="text-sm font-bold text-ink">Filter & Sort</h2>
+            <h2 className="text-sm font-bold text-ink">{isHi ? "फ़िल्टर" : "Filter & Sort"}</h2>
             <div className="space-y-2 text-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Season</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{isHi ? "मौसम / सीज़न" : "Season"}</p>
               {["all", "Kharif", "Rabi", "Seasonal"].map((s) => (
                 <label key={s} className="flex cursor-pointer items-center gap-2 text-sm">
                   <input
@@ -267,12 +268,14 @@ export default function MarketplacePage() {
                     onChange={() => setSeason(s)}
                     className="accent-brand-forest"
                   />
-                  <span>{s === "all" ? "All Seasons" : s}</span>
+                  <span>{s === "all" ? (isHi ? "सभी सीज़न" : "All Seasons") : s}</span>
                 </label>
               ))}
             </div>
             <p className="rounded-2xl bg-canvas p-3 text-[11px] text-ink-muted">
-              No online payment or delivery promises. Regulated seed and input categories require verified business approval.
+              {isHi
+                ? "ऑनलाइन भुगतान या डिलीवरी की कोई गारंटी नहीं। प्रमाणित बीज व इनपुट के लिए सत्यापित व्यवसाय अनुमोदन आवश्यक है।"
+                : "No online payment or delivery promises. Regulated seed and input categories require verified business approval."}
             </p>
           </aside>
 
@@ -284,7 +287,9 @@ export default function MarketplacePage() {
               ))
             ) : filtered.length === 0 ? (
               <div className="col-span-full rounded-3xl border border-border bg-surface p-10 text-center text-sm text-ink-muted">
-                No listings match your current search or filters. Try clearing filters or checking another category.
+                {isHi
+                  ? "आपकी खोज या फ़िल्टर के अनुसार कोई लिस्टिंग नहीं मिली।"
+                  : "No listings match your current search or filters. Try clearing filters or checking another category."}
               </div>
             ) : (
               filtered.map((item) => (

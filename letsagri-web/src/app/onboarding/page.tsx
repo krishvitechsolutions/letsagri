@@ -10,6 +10,7 @@ import type { AccountType } from "@/lib/types";
 
 export default function OnboardingPage() {
   const { locale, siteConfig } = useApp();
+  const isHi = locale === "hi";
   const [step, setStep] = useState<"FORM" | "OTP" | "DONE">("FORM");
   const [accountType, setAccountType] = useState<AccountType>("FARMER");
   const [fullName, setFullName] = useState("");
@@ -77,13 +78,15 @@ export default function OnboardingPage() {
       <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <div className="mb-6">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
-            <UserPlus className="h-3.5 w-3.5" /> Onboarding • Explicit Consents
+            <UserPlus className="h-3.5 w-3.5" /> {isHi ? "ऑनबोर्डिंग • स्पष्ट सहमति" : "Onboarding • Explicit Consents"}
           </span>
           <h1 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-bold text-ink">
-            Join {siteConfig.brandName}
+            {isHi ? `${siteConfig.brandName} से जुड़ें` : `Join ${siteConfig.brandName}`}
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Register as a Farmer, Business Seller, or Agriculture Expert. All verification badges require admin review.
+            {isHi
+              ? "किसान, व्यवसाय विक्रेता या कृषि विशेषज्ञ के रूप में पंजीकरण करें। सत्यापन बैज समीक्षा के बाद ही दिखाई देता है।"
+              : "Register as a Farmer, Business Seller, or Agriculture Expert. All verification badges require admin review."}
           </p>
         </div>
 

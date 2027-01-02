@@ -7,17 +7,12 @@ import { CheckCircle2, KeyRound, LogOut, ShieldCheck, Smartphone } from "lucide-
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useApp } from "@/components/AppProviders";
-
-function safeNextPath(raw: string | null): string | null {
-  if (!raw) return null;
-  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return null;
-  return raw;
-}
+import { sanitizeNextPath } from "@/lib/security-utils";
 
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = safeNextPath(searchParams.get("next"));
+  const nextPath = sanitizeNextPath(searchParams.get("next"));
   const { locale, session, refreshSession, signOut } = useApp();
   const isHi = locale === "hi";
   const [tab, setTab] = useState<"otp" | "admin">("otp");

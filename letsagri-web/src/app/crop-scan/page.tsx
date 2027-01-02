@@ -5,9 +5,12 @@ import { FormEvent, useEffect, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, ShieldAlert, UserCheck } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { useApp } from "@/components/AppProviders";
 import type { ScanCasePreview } from "@/app/api/phase6/route";
 
 export default function CropScanPage() {
+  const { locale } = useApp();
+  const isHi = locale === "hi";
   const [cropName, setCropName] = useState("Tomato");
   const [symptomsNote, setSymptomsNote] = useState("");
   const [imageQualityOk, setImageQualityOk] = useState(true);
@@ -72,10 +75,12 @@ export default function CropScanPage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-ink">
-              AI Crop Scan Pilot
+              {isHi ? "AI फसल स्कैन पायलट" : "AI Crop Scan Pilot"}
             </h1>
             <p className="text-sm text-ink-muted">
-              Validated scope: Wheat, Rice, Cotton & Tomato. Preliminary observations only — zero blanket chemical dosages.
+              {isHi
+                ? "पायलट कवरेज: गेहूं, धान, कपास और टमाटर। केवल प्रारंभिक अवलोकन — कोई सामान्य रासायनिक खुराक नहीं।"
+                : "Validated scope: Wheat, Rice, Cotton & Tomato. Preliminary observations only — zero blanket chemical dosages."}
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">

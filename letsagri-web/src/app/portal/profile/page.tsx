@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { BadgeCheck, Clock, Plus, Sprout, Tractor } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { useApp } from "@/components/AppProviders";
 import type { FarmRecord, Phase2AccountRecord, VerificationItem } from "@/lib/types";
 
 interface Phase2Snapshot {
@@ -13,6 +14,8 @@ interface Phase2Snapshot {
 }
 
 export default function PortalProfilePage() {
+  const { locale } = useApp();
+  const isHi = locale === "hi";
   const [data, setData] = useState<Phase2Snapshot | null>(null);
   const [farmName, setFarmName] = useState("");
   const [area, setArea] = useState("4.0");
@@ -104,14 +107,16 @@ export default function PortalProfilePage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-ink">
-              My Farms & Verification Portal
+              {isHi ? "मेरे खेत व सत्यापन पोर्टल" : "My Farms & Verification Portal"}
             </h1>
             <p className="text-sm text-ink-muted">
-              Manage farm, plot, and crop records and track verification status (private to your account).
+              {isHi
+                ? "अपने खेत, प्लॉट और फ़सल रिकॉर्ड प्रबंधित करें (केवल आपके खाते के लिए निजी)।"
+                : "Manage farm, plot, and crop records and track verification status (private to your account)."}
             </p>
           </div>
           <span className="rounded-full bg-brand-sage-soft px-3 py-1 text-xs font-semibold text-brand-forest">
-            Private Farm Portal
+            {isHi ? "निजी फार्म पोर्टल" : "Private Farm Portal"}
           </span>
         </div>
 
