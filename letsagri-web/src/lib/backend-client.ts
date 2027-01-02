@@ -75,7 +75,7 @@ export async function fetchBackendJson<T>(
     const res = await fetch(`${baseUrl}${path.startsWith("/") ? path : `/${path}`}`, {
       ...init,
       headers,
-      cache: "no-store",
+      ...(init.next ? {} : { cache: "no-store" }),
       signal: init.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
 
