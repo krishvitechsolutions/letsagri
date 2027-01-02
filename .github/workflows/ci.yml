@@ -23,6 +23,14 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
+      - name: Prepare Next.js standalone bundle
+        run: |
+          cp -r public .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright E2E smoke tests
+        run: npm run test:e2e
 
   backend:
     name: Backend (Spring Boot 4.2.1 / Java 25)
