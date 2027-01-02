@@ -54,6 +54,11 @@ letsagri:
   rate-limit:
     auth-per-minute: ${LETSAGRI_RATE_LIMIT_AUTH_PER_MINUTE:20}
     enquiry-per-minute: ${LETSAGRI_RATE_LIMIT_ENQUIRY_PER_MINUTE:10}
+    # Set true ONLY behind a single trusted reverse proxy / Cloud Run load balancer
+    trust-forwarded-for: ${LETSAGRI_RATE_LIMIT_TRUST_XFF:false}
+  docs:
+    # Keep false in production; enable explicitly in local dev/staging if needed
+    enabled: ${LETSAGRI_DOCS_ENABLED:false}
   otp:
     provider: ${LETSAGRI_OTP_PROVIDER:logging}
     webhook-url: ${LETSAGRI_OTP_WEBHOOK_URL:}

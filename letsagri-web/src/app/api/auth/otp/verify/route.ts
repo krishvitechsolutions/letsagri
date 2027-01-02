@@ -4,6 +4,7 @@ import {
   backendErrorResponse,
   extractCorrelationId,
   fetchBackendJson,
+  verifySameOrigin,
 } from "@/lib/backend-client";
 
 interface TokenResponse {
@@ -21,6 +22,8 @@ const VerifySchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const csrfError = verifySameOrigin(req);
+  if (csrfError) return csrfError;
   const correlationId = extractCorrelationId(req);
   const body = await req.json().catch(() => null);
   const parsed = VerifySchema.safeParse(body);

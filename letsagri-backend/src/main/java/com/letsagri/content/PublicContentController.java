@@ -50,6 +50,8 @@ public class PublicContentController {
         List<String> supportedLocales, String marketplaceMode, String updatedAt
     ) {}
 
+    public record EnquiryReceiptDto(UUID id, String status, String createdAt) {}
+
     public record CreateEnquiryRequest(
         @NotBlank @Size(min = 2, max = 120) String fullName,
         @NotBlank @Size(min = 5, max = 160) String phoneOrEmail,
@@ -101,7 +103,7 @@ public class PublicContentController {
     }
 
     @PostMapping("/enquiries")
-    public ResponseEntity<ContactEnquiry> submitEnquiry(@Valid @RequestBody CreateEnquiryRequest req) {
+    public ResponseEntity<EnquiryReceiptDto> submitEnquiry(@Valid @RequestBody CreateEnquiryRequest req) {
         var saved = enquiryRepo.save(new ContactEnquiry(
             req.fullName().trim(),
             req.phoneOrEmail().trim(),
@@ -109,7 +111,9 @@ public class PublicContentController {
             req.enquiryType(),
             req.message().trim()
         ));
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+            new EnquiryReceiptDto(saved.getId(), saved.getStatus().name(), saved.getCreatedAt().toString())
+        );
     }
 
     private String normalizeLocale(String locale) {

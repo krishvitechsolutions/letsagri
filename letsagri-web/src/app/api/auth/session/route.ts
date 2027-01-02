@@ -4,6 +4,7 @@ import {
   extractBearerToken,
   extractCorrelationId,
   fetchBackendJson,
+  verifySameOrigin,
 } from "@/lib/backend-client";
 
 const ACCESS_COOKIE = "letsagri_access_token";
@@ -51,6 +52,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const csrfError = verifySameOrigin(req);
+  if (csrfError) return csrfError;
   const correlationId = extractCorrelationId(req);
   const refreshToken = req.cookies.get(REFRESH_COOKIE)?.value;
 

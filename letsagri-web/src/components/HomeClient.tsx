@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -33,8 +33,12 @@ export function HomeClient({
   const copy = UI_COPY[locale];
   const [articles, setArticles] = useState<Article[]>(initialArticles);
   const [faqs, setFaqs] = useState<FaqItem[]>(initialFaqs);
+  const hasSwitchedLocale = useRef(false);
 
   useEffect(() => {
+    // Avoid redundant /api/cms?locale=en fetch on initial mount when SSR already supplied English data.
+    if (locale === "en" && !hasSwitchedLocale.current) return;
+    hasSwitchedLocale.current = true;
     let active = true;
     fetch(`/api/cms?locale=${locale}`)
       .then((r) => (r.ok ? r.json() : null))

@@ -22,7 +22,6 @@ export function Navbar({ overlay = false }: { overlay?: boolean }) {
     { href: "/advisory", label: locale === "hi" ? "विशेषज्ञ" : "Experts" },
     { href: "/marketplace", label: copy.marketplace },
     { href: "/knowledge", label: copy.knowledge },
-    { href: "/admin", label: copy.admin },
   ];
 
   return (
