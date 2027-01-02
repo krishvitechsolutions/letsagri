@@ -84,7 +84,7 @@ export function HomeClient({
         locale === "hi"
           ? "फ़सल व भाषा के आधार पर सार्वजनिक व निजी किसान समूह।"
           : "Public, private & invite-only groups moderated for trust and safety.",
-      href: "/knowledge",
+      href: "/communities",
     },
     {
       icon: ShieldCheck,
@@ -93,7 +93,7 @@ export function HomeClient({
         locale === "hi"
           ? "संदर्भ-युक्त मार्गदर्शन व AI स्कैन मामलों की विशेषज्ञ समीक्षा।"
           : "Qualification-reviewed agronomists for complex questions & AI escalation.",
-      href: "/contact",
+      href: "/advisory",
     },
     {
       icon: BookOpen,
@@ -223,7 +223,7 @@ export function HomeClient({
             <p className="text-sm text-ink-muted sm:text-base">{copy.mobileSection.body}</p>
             <div className="rounded-2xl border border-status-warn/30 bg-amber-50 p-4 text-xs text-amber-950">
               <strong className="inline-flex items-center gap-1 font-semibold">
-                <Sparkles className="h-3.5 w-3.5" /> AI Safety Guardrail:
+                <Sparkles className="h-3.5 w-3.5" /> {locale === "hi" ? "AI सुरक्षा नियम:" : "AI Safety Guardrail:"}
               </strong>{" "}
               {copy.mobileSection.disclaimer}
             </div>
@@ -239,10 +239,16 @@ export function HomeClient({
               />
               <div className="absolute inset-6 rounded-2xl border-2 border-white/80" />
               <div className="absolute inset-x-4 bottom-4 rounded-2xl bg-black/75 p-3.5 text-white backdrop-blur-md">
-                <p className="text-[11px] font-medium text-brand-lime">Preliminary Observation (Pilot)</p>
-                <p className="text-sm font-semibold">Possible Early Leaf Stress</p>
+                <p className="text-[11px] font-medium text-brand-lime">
+                  {locale === "hi" ? "प्रारंभिक अवलोकन (पायलट)" : "Preliminary Observation (Pilot)"}
+                </p>
+                <p className="text-sm font-semibold">
+                  {locale === "hi" ? "पत्ती में शुरुआती तनाव की संभावना" : "Possible Early Leaf Stress"}
+                </p>
                 <p className="mt-1 text-[11px] text-white/75 tabular-nums">
-                  Confidence: 74% — Expert review recommended
+                  {locale === "hi"
+                    ? "विश्वास स्तर: 74% — विशेषज्ञ समीक्षा की सलाह"
+                    : "Confidence: 74% — Expert review recommended"}
                 </p>
               </div>
             </div>
@@ -254,9 +260,11 @@ export function HomeClient({
       <section className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2">
         <div>
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-2xl font-bold text-ink">Knowledge Highlights</h2>
+            <h2 className="text-2xl font-bold text-ink">
+              {locale === "hi" ? "प्रमुख कृषि लेख" : "Knowledge Highlights"}
+            </h2>
             <Link href="/knowledge" className="text-sm font-semibold text-brand-forest hover:underline">
-              View all →
+              {locale === "hi" ? "सभी देखें →" : "View all →"}
             </Link>
           </div>
           <div className="space-y-4">
